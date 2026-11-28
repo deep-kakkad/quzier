@@ -93,7 +93,6 @@ export async function openDb(): Promise<Db> {
     };
     console.log(`[db] Using embedded PGlite at ${dir}`);
   }
-  if (process.env.SKIP_SCHEMA === '1') return db; // schema managed by migrations (Netlify Database)
   for (const stmt of SCHEMA.split(';').map((s) => s.trim()).filter(Boolean)) {
     await db.query(stmt);
   }

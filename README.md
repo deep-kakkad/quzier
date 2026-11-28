@@ -35,15 +35,25 @@ ADMIN_PASSWORD=your-secret npm start      # serves on $PORT (default 3001)
 | `SESSION_SECRET` | optional | Extra secret for signing the login cookie |
 | `PORT` | optional | Port to listen on |
 
-### Deploy free: Render + Neon
+### Deploy: Netlify (host) + Neon (database)
 
-1. Create a free Postgres database at neon.tech and copy its connection string.
-2. Push this folder to a GitHub repo.
-3. On render.com: **New → Blueprint**, pick the repo (it reads `render.yaml`), then set
-   `ADMIN_PASSWORD` and `DATABASE_URL` when prompted.
-4. Render's free tier sleeps when idle — open the dashboard a few minutes before class.
+The Netlify setup is in `netlify.toml`: the CDN serves `dist/`, and a long-running Netlify Server
+(`netlify/server/index.ts`) handles `/api/*`, `/socket.io/*` (WebSockets) and `/healthz`.
 
-Hosts must support WebSockets (Render, Railway, Fly.io, a VPS). Serverless hosts like Vercel won't work.
+1. Create a free Postgres database at neon.tech, in the AWS Europe Central (Frankfurt) region to match
+   the server region in `netlify.toml`. Copy the connection string.
+2. In Netlify > Project configuration > Environment variables, set `DATABASE_URL` (the Neon string),
+   `ADMIN_PASSWORD` and `SESSION_SECRET`.
+3. Deploy (connect the GitHub repo, or `netlify deploy --prod`). Tables are created on first start.
+
+Netlify Server is in Early Access and stops after 5 minutes idle; the first request after that is a
+cold start of a few seconds. Live sessions are restored from the database, so nothing is lost.
+
+### Alternative: Render + Neon
+
+`render.yaml` is included: **New > Blueprint** on render.com, then set `ADMIN_PASSWORD` and `DATABASE_URL`.
+
+Any host that supports WebSockets works (Netlify Server, Render, Railway, Fly.io, a VPS).
 
 ## Scripts
 
