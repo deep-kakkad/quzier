@@ -1,0 +1,37 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { api } from './lib/api';
+import Login from './pages/Login';
+import Dashboard from './pages/Dashboard';
+import Editor from './pages/Editor';
+import Present from './pages/Present';
+import Join from './pages/Join';
+import Results from './pages/Results';
+
+function RequireAuth({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
+  const loc = useLocation();
+  useEffect(() => {
+    api<{ authed: boolean }>('/me')
+      .then((r) => setState(r.authed ? 'in' : 'out'))
+      .catch(() => setState('out'));
+  }, []);
+  if (state === 'loading') return <div className="grid h-full place-items-center text-slate-400">Loading…</div>;
+  if (state === 'out') return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
+  return <>{children}</>;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/join" element={<Join />} />
+      <Route path="/join/:code" element={<Join />} />
+      <Route path="/" element={<RequireAuth><Dashboard /></RequireAuth>} />
+      <Route path="/edit/:id" element={<RequireAuth><Editor /></RequireAuth>} />
+      <Route path="/present/:sessionId" element={<RequireAuth><Present /></RequireAuth>} />
+      <Route path="/results/:sessionId" element={<RequireAuth><Results /></RequireAuth>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

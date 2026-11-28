@@ -1,0 +1,565 @@
+// Live sessions: in-memory state for each running class, synced over Socket.IO
+// and written through to the database so nothing is lost on a restart.
+import crypto from 'node:crypto';
+import type { Server, Socket } from 'socket.io';
+import type { Db } from './db.ts';
+import { isAuthed } from './auth.ts';
+import { isProfane } from './profanity.ts';
+import { rank, scorePoints } from './scoring.ts';
+import {
+  isInteractive,
+  isQuiz,
+  type HostView,
+  type JoinErr,
+  type JoinOk,
+  type Phase,
+  type PlayerView,
+  type Slide,
+} from '../shared/types.ts';
+
+interface Participant {
+  id: string;
+  nickname: string;
+  token: string;
+  score: number;
+  kicked: boolean;
+  sockets: Set<string>;
+}
+
+interface Answer {
+  value: number;
+  correct: boolean | null;
+  points: number;
+  ms: number;
+}
+
+interface PersistedState {
+  index?: number;
+  phase?: Phase;
+  timerEndsAt?: number | null;
+  scored?: string[];
+  visited?: string[];
+}
+
+interface Live {
+  id: string;
+  code: string;
+  title: string;
+  slides: Slide[];
+  phase: Phase;
+  index: number;
+  slideStartedAt: number;
+  timerEndsAt: number | null;
+  timer: NodeJS.Timeout | null;
+  participants: Map<string, Participant>;
+  /** slideId -> participantId -> answer */
+  answers: Map<string, Map<string, Answer>>;
+  /** Quiz slides whose points have been added to scores (happens on reveal). */
+  scored: Set<string>;
+  visited: Set<string>;
+}
+
+const GRACE_MS = 750; // network slack after the timer hits zero
+const MAX_PARTICIPANTS = 200;
+
+const id = () => crypto.randomUUID();
+const token = () => crypto.randomBytes(18).toString('base64url');
+
+export class LiveManager {
+  private sessions = new Map<string, Live>();
+  private loading = new Map<string, Promise<Live | null>>();
+
+  constructor(
+    private db: Db,
+    private io: Server,
+  ) {
+    io.on('connection', (socket) => this.onConnection(socket));
+  }
+
+  // ---------- Session lifecycle ----------
+
+  async createSession(presentationId: string): Promise<{ sessionId: string; code: string } | null> {
+    const rows = await this.db.query<{ title: string; slides: Slide[] }>(
+      'SELECT title, slides FROM presentations WHERE id = $1',
+      [presentationId],
+    );
+    const p = rows[0];
+    if (!p) return null;
+    const code = await this.freeCode();
+    const sessionId = id();
+    await this.db.query(
+      `INSERT INTO sessions (id, presentation_id, title, join_code, slides, state)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)`,
+      [sessionId, presentationId, p.title, code, JSON.stringify(p.slides), JSON.stringify({ index: -1, phase: 'lobby' })],
+    );
+    return { sessionId, code };
+  }
+
+  private async freeCode(): Promise<string> {
+    for (let i = 0; i < 50; i++) {
+      const code = String(crypto.randomInt(100000, 1000000));
+      const taken = await this.db.query('SELECT 1 FROM sessions WHERE join_code = $1 AND ended_at IS NULL', [code]);
+      if (taken.length === 0) return code;
+    }
+    throw new Error('Could not find a free join code');
+  }
+
+  /** Finds the active session for a join code (sessions expire after 24 h). */
+  async findByCode(code: string): Promise<string | null> {
+    if (!/^\d{6}$/.test(code)) return null;
+    const rows = await this.db.query<{ id: string }>(
+      `SELECT id FROM sessions WHERE join_code = $1 AND ended_at IS NULL
+         AND started_at > now() - interval '24 hours'
+       ORDER BY started_at DESC LIMIT 1`,
+      [code],
+    );
+    return rows[0]?.id ?? null;
+  }
+
+  private async get(sessionId: string): Promise<Live | null> {
+    const existing = this.sessions.get(sessionId);
+    if (existing) return existing;
+    let pending = this.loading.get(sessionId);
+    if (!pending) {
+      pending = this.load(sessionId).finally(() => this.loading.delete(sessionId));
+      this.loading.set(sessionId, pending);
+    }
+    return pending;
+  }
+
+  /** Restores a session from the database (first use, or after a server restart). */
+  private async load(sessionId: string): Promise<Live | null> {
+    const rows = await this.db.query<{
+      id: string;
+      title: string;
+      join_code: string;
+      slides: Slide[];
+      state: PersistedState;
+      ended_at: string | null;
+    }>('SELECT id, title, join_code, slides, state, ended_at FROM sessions WHERE id = $1', [sessionId]);
+    const row = rows[0];
+    if (!row) return null;
+    const st = row.state ?? {};
+    const s: Live = {
+      id: row.id,
+      code: row.join_code,
+      title: row.title,
+      slides: row.slides,
+      phase: row.ended_at ? 'ended' : (st.phase ?? 'lobby'),
+      index: st.index ?? -1,
+      slideStartedAt: Date.now(),
+      timerEndsAt: st.timerEndsAt ?? null,
+      timer: null,
+      participants: new Map(),
+      answers: new Map(),
+      scored: new Set(st.scored ?? []),
+      visited: new Set(st.visited ?? []),
+    };
+    const people = await this.db.query<{ id: string; nickname: string; token: string; score: number; kicked: boolean }>(
+      'SELECT id, nickname, token, score, kicked FROM participants WHERE session_id = $1',
+      [sessionId],
+    );
+    for (const p of people) s.participants.set(p.id, { ...p, sockets: new Set() });
+    const resp = await this.db.query<{
+      slide_id: string;
+      participant_id: string;
+      value: number;
+      is_correct: boolean | null;
+      points: number;
+      answered_ms: number;
+    }>('SELECT slide_id, participant_id, value, is_correct, points, answered_ms FROM responses WHERE session_id = $1', [
+      sessionId,
+    ]);
+    for (const r of resp) {
+      this.answersFor(s, r.slide_id).set(r.participant_id, {
+        value: Number(r.value),
+        correct: r.is_correct,
+        points: r.points,
+        ms: r.answered_ms,
+      });
+    }
+    // A timer that ran out while the server was down closes the slide.
+    if (s.phase === 'open' && s.timerEndsAt) {
+      const left = s.timerEndsAt - Date.now();
+      if (left <= 0) s.phase = 'closed';
+      else s.timer = setTimeout(() => this.timeUp(s), left);
+    }
+    this.sessions.set(sessionId, s);
+    return s;
+  }
+
+  private answersFor(s: Live, slideId: string) {
+    let m = s.answers.get(slideId);
+    if (!m) {
+      m = new Map();
+      s.answers.set(slideId, m);
+    }
+    return m;
+  }
+
+  private persistState(s: Live) {
+    const state: PersistedState = {
+      index: s.index,
+      phase: s.phase,
+      timerEndsAt: s.timerEndsAt,
+      scored: [...s.scored],
+      visited: [...s.visited],
+    };
+    this.db
+      .query('UPDATE sessions SET state = $2::jsonb WHERE id = $1', [s.id, JSON.stringify(state)])
+      .catch((e) => console.error('[live] persist state failed', e));
+  }
+
+  // ---------- Host actions ----------
+
+  private clearTimer(s: Live) {
+    if (s.timer) clearTimeout(s.timer);
+    s.timer = null;
+  }
+
+  private goTo(s: Live, index: number) {
+    this.clearTimer(s);
+    s.index = index;
+    const slide = s.slides[index];
+    s.slideStartedAt = Date.now();
+    s.timerEndsAt = null;
+    if (!isInteractive(slide.type)) {
+      s.phase = 'open';
+    } else if (s.visited.has(slide.id)) {
+      // Going back to a slide that already ran: show its results, don't reopen voting.
+      this.reveal(s);
+    } else {
+      s.phase = 'open';
+      if (slide.timer > 0) {
+        s.timerEndsAt = s.slideStartedAt + slide.timer * 1000;
+        s.timer = setTimeout(() => this.timeUp(s), slide.timer * 1000 + GRACE_MS);
+      }
+    }
+    s.visited.add(slide.id);
+  }
+
+  private timeUp(s: Live) {
+    s.timer = null;
+    if (s.phase === 'open') {
+      s.phase = 'closed';
+      this.persistState(s);
+      this.broadcast(s);
+    }
+  }
+
+  private reveal(s: Live) {
+    const slide = s.slides[s.index];
+    if (!slide || !isInteractive(slide.type)) return;
+    this.clearTimer(s);
+    s.phase = 'revealed';
+    if (this.score(s, slide)) this.saveScores(s);
+  }
+
+  /** Adds a quiz slide's points to scores once. Returns true if anything changed. */
+  private score(s: Live, slide: Slide): boolean {
+    if (!isQuiz(slide.type) || s.scored.has(slide.id)) return false;
+    s.scored.add(slide.id);
+    for (const [pid, a] of this.answersFor(s, slide.id)) {
+      const p = s.participants.get(pid);
+      if (p && a.points) p.score += a.points;
+    }
+    return true;
+  }
+
+  private saveScores(s: Live) {
+    for (const p of s.participants.values()) {
+      this.db
+        .query('UPDATE participants SET score = $2 WHERE id = $1', [p.id, p.score])
+        .catch((e) => console.error('[live] score save failed', e));
+    }
+  }
+
+  private hasQuiz(s: Live) {
+    return s.slides.some((sl) => isQuiz(sl.type));
+  }
+
+  private async end(s: Live) {
+    this.clearTimer(s);
+    s.phase = 'ended';
+    await this.db.query('UPDATE sessions SET ended_at = now() WHERE id = $1 AND ended_at IS NULL', [s.id]);
+  }
+
+  private async hostAction(s: Live, action: string, payload: { participantId?: string }) {
+    const last = s.slides.length - 1;
+    switch (action) {
+      case 'next':
+        if (s.phase === 'ended') return;
+        if (s.phase === 'podium') await this.end(s);
+        else if (s.index >= last) {
+          if (this.hasQuiz(s) && s.participants.size > 0) {
+            this.clearTimer(s);
+            // Count quiz slides the teacher skipped past without revealing.
+            if (s.slides.map((sl) => this.score(s, sl)).some(Boolean)) this.saveScores(s);
+            s.phase = 'podium';
+          } else await this.end(s);
+        } else this.goTo(s, s.index + 1);
+        break;
+      case 'prev':
+        if (s.phase === 'podium') {
+          s.phase = 'revealed';
+        } else if (s.index > 0 && s.phase !== 'ended') this.goTo(s, s.index - 1);
+        else if (s.index === 0 && s.phase !== 'ended') {
+          this.clearTimer(s);
+          s.index = -1;
+          s.phase = 'lobby';
+          s.timerEndsAt = null;
+        }
+        break;
+      case 'close':
+        if (s.phase === 'open' && s.index >= 0 && isInteractive(s.slides[s.index].type)) {
+          this.clearTimer(s);
+          s.phase = 'closed';
+        }
+        break;
+      case 'reveal':
+        if (s.phase === 'open' || s.phase === 'closed') this.reveal(s);
+        break;
+      case 'leaderboard':
+        if (s.phase === 'revealed' && isQuiz(s.slides[s.index]?.type)) s.phase = 'leaderboard';
+        break;
+      case 'results':
+        if (s.phase === 'leaderboard') s.phase = 'revealed';
+        break;
+      case 'end':
+        await this.end(s);
+        break;
+      case 'kick': {
+        const p = payload.participantId ? s.participants.get(payload.participantId) : undefined;
+        if (!p) return;
+        p.kicked = true;
+        await this.db.query('UPDATE participants SET kicked = true WHERE id = $1', [p.id]);
+        for (const sid of p.sockets) {
+          const sock = this.io.sockets.sockets.get(sid);
+          sock?.emit('player:kicked');
+          sock?.disconnect(true);
+        }
+        p.sockets.clear();
+        break;
+      }
+      default:
+        return;
+    }
+    this.persistState(s);
+    this.broadcast(s);
+  }
+
+  // ---------- Players ----------
+
+  private async join(
+    s: Live,
+    socket: Socket,
+    nicknameRaw: unknown,
+    tokenRaw: unknown,
+  ): Promise<JoinOk | JoinErr> {
+    if (s.phase === 'ended') return { ok: false, error: 'This session has ended.' };
+    // Rejoin with a saved token (refresh, lost Wi-Fi).
+    if (typeof tokenRaw === 'string' && tokenRaw) {
+      const p = [...s.participants.values()].find((x) => x.token === tokenRaw);
+      if (p) {
+        if (p.kicked) return { ok: false, error: 'You were removed from this session.' };
+        this.attachPlayer(s, socket, p);
+        return { ok: true, participantId: p.id, token: p.token, nickname: p.nickname };
+      }
+    }
+    const nickname = typeof nicknameRaw === 'string' ? nicknameRaw.replace(/\s+/g, ' ').trim() : '';
+    if (nickname.length < 2 || nickname.length > 20) return { ok: false, error: 'Nickname must be 2–20 characters.' };
+    if (isProfane(nickname)) return { ok: false, error: 'Please choose a different nickname.' };
+    const lower = nickname.toLowerCase();
+    if ([...s.participants.values()].some((x) => x.nickname.toLowerCase() === lower))
+      return { ok: false, error: 'That nickname is taken. Try another.' };
+    if (s.participants.size >= MAX_PARTICIPANTS) return { ok: false, error: 'This session is full.' };
+    const p: Participant = { id: id(), nickname, token: token(), score: 0, kicked: false, sockets: new Set() };
+    s.participants.set(p.id, p);
+    await this.db.query('INSERT INTO participants (id, session_id, nickname, token) VALUES ($1, $2, $3, $4)', [
+      p.id,
+      s.id,
+      p.nickname,
+      p.token,
+    ]);
+    this.attachPlayer(s, socket, p);
+    return { ok: true, participantId: p.id, token: p.token, nickname: p.nickname };
+  }
+
+  private attachPlayer(s: Live, socket: Socket, p: Participant) {
+    socket.data.sessionId = s.id;
+    socket.data.participantId = p.id;
+    p.sockets.add(socket.id);
+    this.broadcastHost(s);
+    socket.emit('player:view', this.playerView(s, p));
+  }
+
+  private answer(s: Live, p: Participant, indexRaw: unknown, valueRaw: unknown): string | null {
+    const slide = s.slides[s.index];
+    if (s.phase !== 'open' || !slide || !isInteractive(slide.type)) return 'Voting is closed.';
+    if (indexRaw !== s.index) return 'This question has moved on.';
+    if (s.timerEndsAt && Date.now() > s.timerEndsAt + GRACE_MS) return 'Time is up.';
+    const value = Number(valueRaw);
+    if (!Number.isInteger(value) || value < 0 || value >= slide.options.length) return 'Invalid answer.';
+    const map = this.answersFor(s, slide.id);
+    if (map.has(p.id)) return 'You already answered.';
+    const ms = Date.now() - s.slideStartedAt;
+    const correct = isQuiz(slide.type) ? value === slide.correct : null;
+    const a: Answer = { value, correct, ms, points: scorePoints(correct, ms, slide.timer) };
+    map.set(p.id, a);
+    this.db
+      .query(
+        `INSERT INTO responses (id, session_id, slide_id, participant_id, value, is_correct, points, answered_ms)
+         VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8) ON CONFLICT DO NOTHING`,
+        [id(), s.id, slide.id, p.id, JSON.stringify(value), correct, a.points, ms],
+      )
+      .catch((e) => console.error('[live] save answer failed', e));
+
+    // Everyone who is connected has answered: close voting early (results stay hidden).
+    const connected = [...s.participants.values()].filter((x) => !x.kicked && x.sockets.size > 0);
+    if (connected.length > 0 && connected.every((x) => map.has(x.id))) {
+      this.clearTimer(s);
+      s.phase = 'closed';
+      this.persistState(s);
+      this.broadcast(s);
+    } else {
+      this.broadcastHost(s);
+      for (const sid of p.sockets) this.io.to(sid).emit('player:view', this.playerView(s, p));
+    }
+    return null;
+  }
+
+  // ---------- Views ----------
+
+  private ranked(s: Live) {
+    return rank([...s.participants.values()].filter((p) => !p.kicked).map(({ id, nickname, score }) => ({ id, nickname, score })));
+  }
+
+  hostView(s: Live): HostView {
+    const slide = s.index >= 0 && s.phase !== 'podium' && s.phase !== 'ended' ? s.slides[s.index] : null;
+    const answers = slide ? this.answersFor(s, slide.id) : new Map<string, Answer>();
+    const showTally = slide && isInteractive(slide.type) && (s.phase === 'revealed' || s.phase === 'leaderboard');
+    let tally: number[] | null = null;
+    if (showTally) {
+      tally = slide.options.map(() => 0);
+      for (const a of answers.values()) if (tally[a.value] !== undefined) tally[a.value]++;
+    }
+    const ranked = this.ranked(s);
+    return {
+      sessionId: s.id,
+      code: s.code,
+      title: s.title,
+      phase: s.phase,
+      index: s.index,
+      total: s.slides.length,
+      slide,
+      serverNow: Date.now(),
+      timerEndsAt: s.phase === 'open' ? s.timerEndsAt : null,
+      participants: [...s.participants.values()]
+        .filter((p) => !p.kicked)
+        .map((p) => ({ id: p.id, nickname: p.nickname, connected: p.sockets.size > 0, score: p.score })),
+      answered: answers.size,
+      tally,
+      leaderboard: s.phase === 'leaderboard' || s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 5) : null,
+      hasQuiz: this.hasQuiz(s),
+    };
+  }
+
+  playerView(s: Live, p: Participant): PlayerView {
+    const slide = s.index >= 0 && s.phase !== 'podium' && s.phase !== 'ended' ? s.slides[s.index] : null;
+    const mine = slide ? this.answersFor(s, slide.id).get(p.id) : undefined;
+    const revealed = s.phase === 'revealed' || s.phase === 'leaderboard';
+    const ranked = this.ranked(s);
+    const myRank = ranked.find((r) => r.id === p.id)?.rank ?? null;
+    return {
+      phase: s.phase,
+      title: s.title,
+      index: s.index,
+      total: s.slides.length,
+      slide: slide
+        ? { id: slide.id, type: slide.type, question: slide.question, body: slide.body, options: slide.options, timer: slide.timer }
+        : null,
+      serverNow: Date.now(),
+      timerEndsAt: s.phase === 'open' ? s.timerEndsAt : null,
+      myAnswer: mine ? mine.value : null,
+      result:
+        slide && revealed && isQuiz(slide.type)
+          ? { correct: !!mine?.correct, points: mine?.points ?? 0, correctIndex: slide.correct ?? -1 }
+          : null,
+      me: { nickname: p.nickname, score: p.score, rank: this.hasQuiz(s) ? myRank : null },
+      podium: s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 3) : null,
+    };
+  }
+
+  private broadcastHost(s: Live) {
+    this.io.to(`host:${s.id}`).emit('host:view', this.hostView(s));
+  }
+
+  private broadcast(s: Live) {
+    this.broadcastHost(s);
+    for (const p of s.participants.values()) {
+      if (p.kicked) continue;
+      const view = this.playerView(s, p);
+      for (const sid of p.sockets) this.io.to(sid).emit('player:view', view);
+    }
+  }
+
+  // ---------- Socket wiring ----------
+
+  private onConnection(socket: Socket) {
+    const isHost = isAuthed(socket.handshake.headers.cookie);
+
+    socket.on('host:attach', async (sessionId: unknown, ack?: (r: { ok: boolean; error?: string }) => void) => {
+      if (!isHost) return ack?.({ ok: false, error: 'Not logged in' });
+      const s = typeof sessionId === 'string' ? await this.get(sessionId) : null;
+      if (!s) return ack?.({ ok: false, error: 'Session not found' });
+      socket.data.hostOf = s.id;
+      await socket.join(`host:${s.id}`);
+      ack?.({ ok: true });
+      socket.emit('host:view', this.hostView(s));
+    });
+
+    socket.on('host:action', async (msg: { action?: string; participantId?: string }) => {
+      if (!isHost || !socket.data.hostOf) return;
+      const s = await this.get(socket.data.hostOf);
+      if (!s || typeof msg?.action !== 'string') return;
+      try {
+        await this.hostAction(s, msg.action, msg);
+      } catch (e) {
+        console.error('[live] host action failed', e);
+      }
+    });
+
+    socket.on(
+      'player:join',
+      async (msg: { code?: string; nickname?: string; token?: string }, ack?: (r: JoinOk | JoinErr) => void) => {
+        if (typeof ack !== 'function') return;
+        try {
+          const sessionId = await this.findByCode(String(msg?.code ?? ''));
+          const s = sessionId ? await this.get(sessionId) : null;
+          if (!s || s.phase === 'ended') return ack({ ok: false, error: 'No live session with that code.' });
+          ack(await this.join(s, socket, msg?.nickname, msg?.token));
+        } catch (e) {
+          console.error('[live] join failed', e);
+          ack({ ok: false, error: 'Something went wrong. Try again.' });
+        }
+      },
+    );
+
+    socket.on('player:answer', async (msg: { index?: number; value?: number }, ack?: (r: { ok: boolean; error?: string }) => void) => {
+      const s = socket.data.sessionId ? this.sessions.get(socket.data.sessionId) : undefined;
+      const p = s?.participants.get(socket.data.participantId);
+      if (!s || !p || p.kicked) return ack?.({ ok: false, error: 'Not in a session.' });
+      const err = this.answer(s, p, msg?.index, msg?.value);
+      ack?.(err ? { ok: false, error: err } : { ok: true });
+    });
+
+    socket.on('disconnect', () => {
+      const s = socket.data.sessionId ? this.sessions.get(socket.data.sessionId) : undefined;
+      const p = s?.participants.get(socket.data.participantId);
+      if (s && p) {
+        p.sockets.delete(socket.id);
+        this.broadcastHost(s);
+      }
+    });
+  }
+}
