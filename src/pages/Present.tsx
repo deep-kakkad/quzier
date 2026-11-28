@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { io, type Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
+import { connectSocket } from '../lib/socket';
+import { api } from '../lib/api';
 import BarChart from '../components/BarChart';
 import QR from '../components/QR';
 import TimerRing from '../components/TimerRing';
@@ -21,8 +23,23 @@ export default function Present() {
   const sock = useRef<Socket | null>(null);
 
   useEffect(() => {
-    const s = io({ transports: ['websocket', 'polling'] });
-    sock.current = s;
+    let s: Socket | null = null;
+    let cancelled = false;
+    api<{ token: string }>('/socket-token')
+      .then(({ token }) => {
+        if (cancelled) return;
+        s = connectSocket({ token });
+        sock.current = s;
+        wire(s);
+      })
+      .catch((e) => setError(e.message));
+    return () => {
+      cancelled = true;
+      s?.disconnect();
+    };
+  }, [sessionId]);
+
+  function wire(s: Socket) {
     const attach = () =>
       s.emit('host:attach', sessionId, (r: { ok: boolean; error?: string }) => {
         if (!r.ok) setError(r.error ?? 'Could not open session');
@@ -33,10 +50,7 @@ export default function Present() {
     });
     s.on('disconnect', () => setOnline(false));
     s.on('host:view', (v: HostView) => setView(v));
-    return () => {
-      s.disconnect();
-    };
-  }, [sessionId]);
+  }
 
   const act = (action: string, extra: Record<string, unknown> = {}) => sock.current?.emit('host:action', { action, ...extra });
 

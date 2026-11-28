@@ -1,40 +1,10 @@
+# Front end on Netlify; the live server (API + Socket.IO) runs on Render.
+# Set API_ORIGIN in Netlify to the Render URL, e.g. https://classpulse.onrender.com
+#  - /api/* is proxied there (same-origin, so the login cookie works)
+#  - the browser opens live sockets to it directly (VITE_SOCKET_URL)
 [build]
-  command = "npm run build"
+  command = "VITE_SOCKET_URL=$API_ORIGIN npm run build && node scripts/netlify-redirects.mjs"
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "24"
-
-# Long-lived Node server for the API and live Socket.IO connections.
-[server]
-  path = ["/api/*", "/socket.io/*", "/healthz"]
-  region = "fra"
-
-[server.scale]
-  max = 1
-
-# Front-end routes (the React app handles them). Kept narrow so /api and /socket.io reach the server.
-[[redirects]]
-  from = "/login"
-  to = "/index.html"
-  status = 200
-[[redirects]]
-  from = "/join"
-  to = "/index.html"
-  status = 200
-[[redirects]]
-  from = "/join/*"
-  to = "/index.html"
-  status = 200
-[[redirects]]
-  from = "/edit/*"
-  to = "/index.html"
-  status = 200
-[[redirects]]
-  from = "/present/*"
-  to = "/index.html"
-  status = 200
-[[redirects]]
-  from = "/results/*"
-  to = "/index.html"
-  status = 200
+  NODE_VERSION = "22"

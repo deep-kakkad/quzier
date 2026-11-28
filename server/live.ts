@@ -3,7 +3,7 @@
 import crypto from 'node:crypto';
 import type { Server, Socket } from 'socket.io';
 import type { Db } from './db.ts';
-import { isAuthed } from './auth.ts';
+import { isAuthed, verifySocketToken } from './auth.ts';
 import { isProfane } from './profanity.ts';
 import { rank, scorePoints } from './scoring.ts';
 import {
@@ -506,7 +506,7 @@ export class LiveManager {
   // ---------- Socket wiring ----------
 
   private onConnection(socket: Socket) {
-    const isHost = isAuthed(socket.handshake.headers.cookie);
+    const isHost = isAuthed(socket.handshake.headers.cookie) || verifySocketToken(socket.handshake.auth?.token);
 
     socket.on('host:attach', async (sessionId: unknown, ack?: (r: { ok: boolean; error?: string }) => void) => {
       if (!isHost) return ack?.({ ok: false, error: 'Not logged in' });

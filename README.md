@@ -35,25 +35,27 @@ ADMIN_PASSWORD=your-secret npm start      # serves on $PORT (default 3001)
 | `SESSION_SECRET` | optional | Extra secret for signing the login cookie |
 | `PORT` | optional | Port to listen on |
 
-### Deploy: Netlify (host) + Neon (database)
+### Deploy: Netlify (front end) + Render (live server) + Neon (database)
 
-The Netlify setup is in `netlify.toml`: the CDN serves `dist/`, and a long-running Netlify Server
-(`netlify/server/index.ts`) handles `/api/*`, `/socket.io/*` (WebSockets) and `/healthz`.
+Netlify's older Free plan can't run long-lived servers, so the pieces are split:
 
-1. Create a free Postgres database at neon.tech, in the AWS Europe Central (Frankfurt) region to match
-   the server region in `netlify.toml`. Copy the connection string.
-2. In Netlify > Project configuration > Environment variables, set `DATABASE_URL` (the Neon string),
-   `ADMIN_PASSWORD` and `SESSION_SECRET`.
-3. Deploy (connect the GitHub repo, or `netlify deploy --prod`). Tables are created on first start.
+| Piece | Where | Config |
+| --- | --- | --- |
+| React front end | Netlify | `netlify.toml`, `scripts/netlify-redirects.mjs` |
+| API + Socket.IO server | Render (free web service) | `render.yaml` |
+| Postgres | Neon (free) | `DATABASE_URL` on Render |
 
-Netlify Server is in Early Access and stops after 5 minutes idle; the first request after that is a
-cold start of a few seconds. Live sessions are restored from the database, so nothing is lost.
+1. **Render:** New > Blueprint > pick this repo. When asked, set `DATABASE_URL` (Neon connection string)
+   and `ADMIN_PASSWORD`. Edit `ALLOWED_ORIGINS` in `render.yaml` if your Netlify URL differs.
+2. **Netlify:** set `API_ORIGIN` to the Render URL (e.g. `https://classpulse.onrender.com`) and deploy.
+   `/api/*` is proxied to Render (same-origin, so the login cookie works) and browsers open live
+   sockets to Render directly; the teacher's socket is authorised with a short-lived token.
 
-### Alternative: Render + Neon
+Render's free server sleeps after ~15 minutes idle and takes about a minute to wake. The app waits
+for it automatically, but opening the dashboard a few minutes before class avoids the delay.
 
-`render.yaml` is included: **New > Blueprint** on render.com, then set `ADMIN_PASSWORD` and `DATABASE_URL`.
-
-Any host that supports WebSockets works (Netlify Server, Render, Railway, Fly.io, a VPS).
+Any single host that supports WebSockets (Render, Railway, Fly.io, a VPS) can also run everything:
+`npm run build && npm start` serves the front end, API and sockets from one process.
 
 ## Scripts
 

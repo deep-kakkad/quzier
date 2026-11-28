@@ -14,7 +14,13 @@ export function createServer(db: Db, opts: { serveStatic: boolean }) {
   app.set('trust proxy', 1); // behind Render / Netlify proxies
   app.disable('x-powered-by');
   const server = http.createServer(app);
-  const io = new Server(server, { pingInterval: 10_000, pingTimeout: 8_000 });
+  // ALLOWED_ORIGINS lets a front end on another domain (e.g. Netlify) open sockets here.
+  const origins = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean);
+  const io = new Server(server, {
+    pingInterval: 10_000,
+    pingTimeout: 8_000,
+    cors: origins.length ? { origin: origins } : undefined,
+  });
   const live = new LiveManager(db, io);
 
   app.get('/healthz', (_req, res) => res.json({ ok: true }));

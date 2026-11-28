@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { io, type Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
+import { connectSocket } from '../lib/socket';
 import Logo from '../components/Logo';
 import TimerRing from '../components/TimerRing';
 import { OPTION_COLORS, letter } from '../lib/colors';
@@ -50,7 +51,7 @@ export default function Join() {
     setBusy(true);
     setError('');
     sock.current?.disconnect();
-    const s = io({ transports: ['websocket', 'polling'] });
+    const s = connectSocket();
     sock.current = s;
     let joined = false;
     let savedToken = token;
@@ -96,9 +97,9 @@ export default function Join() {
     if (c.length !== 6) return setError('The code has 6 digits.');
     setBusy(true);
     setError('');
-    const res = await fetch(`/api/join/${c}`);
+    const res = await fetch(`/api/join/${c}`).catch(() => null);
     setBusy(false);
-    if (!res.ok) return setError('No live session with that code.');
+    if (!res || !res.ok) return setError(res && res.status === 404 ? 'No live session with that code.' : 'Could not reach the server. Try again in a moment.');
     setCode(c);
     nav(`/join/${c}`, { replace: true });
     const t = readToken(c);

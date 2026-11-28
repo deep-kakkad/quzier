@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import express, { type Request, type Response } from 'express';
 import type { Db } from './db.ts';
 import type { LiveManager } from './live.ts';
-import { checkPassword, clearCookie, isAuthed, issueCookie, requireAuth } from './auth.ts';
+import { checkPassword, clearCookie, isAuthed, issueCookie, issueSocketToken, requireAuth } from './auth.ts';
 import { rank } from './scoring.ts';
 import {
   isInteractive,
@@ -85,6 +85,8 @@ export function apiRouter(db: Db, live: LiveManager) {
 
   // Everything below needs the teacher to be logged in.
   r.use(requireAuth);
+
+  r.get('/socket-token', (_req, res) => res.json({ token: issueSocketToken() }));
 
   // ----- Presentations -----
   r.get('/presentations', async (_req, res) => {

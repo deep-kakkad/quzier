@@ -3,6 +3,7 @@ services:
     name: classpulse
     runtime: node
     plan: free
+    region: frankfurt
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /healthz
@@ -15,3 +16,6 @@ services:
         sync: false
       - key: SESSION_SECRET
         generateValue: true
+      # The Netlify front end's URL, so its browsers may open live sockets here.
+      - key: ALLOWED_ORIGINS
+        value: https://classpulse-d7h2.netlify.app

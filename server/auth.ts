@@ -62,6 +62,21 @@ export function isAuthed(cookieHeader: string | undefined): boolean {
   return sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
 }
 
+/** Short-lived token so the teacher's browser can open a Socket.IO connection to another origin
+ * (front end on Netlify, server on Render), where the login cookie isn't sent. */
+export function issueSocketToken(): string {
+  const exp = String(Date.now() + 12 * 60 * 60 * 1000);
+  return `${exp}.${sign(`socket:${exp}`)}`;
+}
+
+export function verifySocketToken(token: unknown): boolean {
+  if (typeof token !== 'string') return false;
+  const [exp, sig] = token.split('.');
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  const expected = sign(`socket:${exp}`);
+  return sig.length === expected.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+}
+
 export function requireAuth(req: Request, res: Response, next: NextFunction) {
   if (isAuthed(req.headers.cookie)) return next();
   res.status(401).json({ error: 'Not logged in' });
