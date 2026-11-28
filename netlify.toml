@@ -1,0 +1,40 @@
+[build]
+  command = "npm run build"
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "24"
+
+# Long-lived Node server for the API and live Socket.IO connections.
+[server]
+  path = ["/api/*", "/socket.io/*", "/healthz"]
+  region = "fra"
+
+[server.scale]
+  max = 1
+
+# Front-end routes (the React app handles them). Kept narrow so /api and /socket.io reach the server.
+[[redirects]]
+  from = "/login"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/join"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/join/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/edit/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/present/*"
+  to = "/index.html"
+  status = 200
+[[redirects]]
+  from = "/results/*"
+  to = "/index.html"
+  status = 200

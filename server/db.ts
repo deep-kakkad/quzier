@@ -8,7 +8,7 @@ export interface Db {
   close(): Promise<void>;
 }
 
-const SCHEMA = `
+export const SCHEMA = `
 CREATE TABLE IF NOT EXISTS folders (
   id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
@@ -66,6 +66,8 @@ export async function openDb(): Promise<Db> {
       connectionString: url,
       ssl: /localhost|127\.0\.0\.1/.test(url) ? undefined : { rejectUnauthorized: false },
       max: 5,
+      // Some hosts (e.g. Netlify) drop idle outbound connections after 60 s.
+      idleTimeoutMillis: 30_000,
     });
     db = {
       async query(sql, params) {
@@ -76,7 +78,9 @@ export async function openDb(): Promise<Db> {
     };
     console.log('[db] Using Postgres from DATABASE_URL');
   } else {
-    const { PGlite } = await import('@electric-sql/pglite');
+    // Non-literal specifier so server bundlers don't try to pack PGlite's WASM files.
+    const pgliteModule = '@electric-sql/pglite';
+    const { PGlite } = (await import(pgliteModule)) as typeof import('@electric-sql/pglite');
     const dir = process.env.PGLITE_DIR ?? path.resolve('data/pglite');
     if (dir !== 'memory://') fs.mkdirSync(dir, { recursive: true });
     const lite = new PGlite(dir);
@@ -89,6 +93,7 @@ export async function openDb(): Promise<Db> {
     };
     console.log(`[db] Using embedded PGlite at ${dir}`);
   }
+  if (process.env.SKIP_SCHEMA === '1') return db; // schema managed by migrations (Netlify Database)
   for (const stmt of SCHEMA.split(';').map((s) => s.trim()).filter(Boolean)) {
     await db.query(stmt);
   }
