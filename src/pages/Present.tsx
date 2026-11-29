@@ -43,7 +43,7 @@ export default function Present() {
   const [view, setView] = useState<HostView | null>(null);
   const [error, setError] = useState('');
   const [online, setOnline] = useState(true);
-  const [floaters, setFloaters] = useState<{ id: string; emoji: string; x: number }[]>([]);
+  const [floaters, setFloaters] = useState<{ id: string; emoji: string; nickname?: string; x: number }[]>([]);
   const sock = useRef<Socket | null>(null);
   const viewRef = useRef<HostView | null>(null);
   viewRef.current = view;
@@ -64,7 +64,7 @@ export default function Present() {
         });
         s.on('disconnect', () => setOnline(false));
         s.on('host:view', (v: HostView) => setView(v));
-        s.on('host:reaction', (r: { emoji: string; id: string }) => {
+        s.on('host:reaction', (r: { emoji: string; id: string; nickname?: string }) => {
           const f = { ...r, x: 6 + Math.random() * 70 };
           setFloaters((list) => [...list.slice(-30), f]);
           setTimeout(() => setFloaters((list) => list.filter((x) => x.id !== f.id)), 2600);
@@ -142,8 +142,9 @@ export default function Present() {
         {view.qaOpen && view.phase !== 'ended' && <QaPanel qa={view.qa} act={act} />}
         <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden>
           {floaters.map((f) => (
-            <span key={f.id} className="absolute bottom-24 text-5xl" style={{ left: `${f.x}%`, animation: 'floatUp 2.6s ease-out forwards' }}>
-              {f.emoji}
+            <span key={f.id} className="absolute bottom-24 flex flex-col items-center" style={{ left: `${f.x}%`, animation: 'floatUp 2.6s ease-out forwards' }}>
+              <span className="text-5xl">{f.emoji}</span>
+              {f.nickname && <span className="mt-1 rounded-md bg-surface/90 px-1.5 py-0.5 text-[13px] font-medium text-ink shadow-card">{f.nickname}</span>}
             </span>
           ))}
         </div>
@@ -261,6 +262,14 @@ function Lobby({ view, joinUrl, joinHost, onKick, onReset }: { view: HostView; j
   );
 }
 
+function Row({ i, children }: { i: number; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-5 rounded-2xl bg-surface px-6 py-5 text-[26px] font-medium shadow-card lg:text-[30px]" style={{ animation: `fade-up .5s ${i * 60}ms var(--ease-out-quint) both` }}>
+      {children}
+    </div>
+  );
+}
+
 function SlideHeading({ slide, right }: { slide: Slide; right?: React.ReactNode }) {
   const Icon = SLIDE_ICONS[slide.type];
   return (
@@ -295,11 +304,6 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
     );
 
   const revealed = view.phase === 'revealed' && view.result;
-  const Row = ({ i, children }: { i: number; children: React.ReactNode }) => (
-    <div className="flex items-center gap-5 rounded-2xl bg-surface px-6 py-5 text-[26px] font-medium shadow-card lg:text-[30px]" style={{ animation: `fade-up .5s ${i * 60}ms var(--ease-out-quint) both` }}>
-      {children}
-    </div>
-  );
   return (
     <div className="mx-auto flex min-h-full max-w-6xl flex-col px-8 py-10 lg:px-12 lg:py-14">
       <SlideHeading slide={slide} right={left !== null && view.phase === 'open' ? <TimerRing left={left} total={slide.timer} size={88} /> : undefined} />

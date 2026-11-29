@@ -852,7 +852,7 @@ export class LiveManager {
       const now = Date.now();
       if (now - (ctx.s.lastReaction.get(ctx.p.id) ?? 0) < REACTION_COOLDOWN_MS) return;
       ctx.s.lastReaction.set(ctx.p.id, now);
-      this.io.to(`host:${ctx.s.id}`).emit('host:reaction', { emoji, id: `${ctx.p.id}-${now}` });
+      this.io.to(`host:${ctx.s.id}`).emit('host:reaction', { emoji, id: `${ctx.p.id}-${now}`, nickname: ctx.p.nickname });
     });
 
     socket.on('player:confused', (on: unknown) => {

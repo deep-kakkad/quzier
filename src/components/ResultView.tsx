@@ -49,10 +49,11 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
                   <div className="absolute inset-y-0 left-0 rounded-md bg-ink transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${((avg - 1) / (result.max - 1)) * 100}%` }} />
                 )}
               </div>
-              <div className={`mt-2 flex items-end gap-1 ${xl ? 'h-12' : 'h-6'}`} aria-label="Distribution of ratings">
+              <div className={`mt-2 grid gap-1 ${xl ? 'h-9' : 'h-6'}`} style={{ gridTemplateColumns: `repeat(${result.max}, minmax(0, 1fr))` }} aria-label="Votes per rating">
                 {dist.map((n, k) => (
-                  <div key={k} className="flex h-full flex-1 flex-col justify-end">
-                    <div className="w-full rounded-[3px] bg-surface-3" style={{ height: `${(n / peak) * 100}%`, minHeight: n ? 3 : 0 }} title={`${k + 1}: ${n}`} />
+                  <div key={k} className={`num flex items-center justify-center rounded-md ${xl ? 'text-[14px]' : 'text-[11px]'} ${n ? 'text-ink' : 'text-ink-3'}`}
+                    style={{ background: n ? `color-mix(in srgb, var(--cp-ink) ${8 + Math.round((n / peak) * 22)}%, transparent)` : 'var(--cp-surface-2)' }} title={`${n} rated ${k + 1}`}>
+                    {n || ''}
                   </div>
                 ))}
               </div>
