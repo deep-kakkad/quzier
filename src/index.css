@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/fraunces";
 
 /* ------------------------------------------------------------------
    ClassPulse design system
@@ -30,6 +31,12 @@
   --cp-shadow-card: 0 0 0 1px rgb(0 0 0 / 0.035), 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 16px -4px rgb(0 0 0 / 0.06);
   --cp-shadow-float: 0 0 0 1px rgb(0 0 0 / 0.04), 0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.05);
   --cp-shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.05), 0 24px 64px -16px rgb(0 0 0 / 0.22), 0 4px 12px rgb(0 0 0 / 0.06);
+  --cp-font-display: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --cp-display-weight: 600;
+  --cp-display-tracking: -0.03em;
+  /* Option colours: distinct hues at similar weight; each option also carries a letter. */
+  --cp-opt-1: #3a6ff7; --cp-opt-2: #e8833a; --cp-opt-3: #1f9e89; --cp-opt-4: #d9486d;
+  --cp-opt-5: #8b6ad8; --cp-opt-6: #d9a520; --cp-opt-7: #3b9ccc; --cp-opt-8: #6f8a3c;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -102,7 +109,8 @@ body {
 button:not(:disabled), [role="button"] { cursor: pointer; }
 
 /* ---------- Type scale ---------- */
-@utility t-display { @apply text-[clamp(2.75rem,6vw,4.5rem)] font-semibold leading-[1.02] tracking-[-0.03em]; }
+@utility t-display { @apply text-[clamp(2.75rem,6vw,4.5rem)] leading-[1.02]; font-family: var(--cp-font-display); font-weight: var(--cp-display-weight); letter-spacing: var(--cp-display-tracking); }
+@utility t-hero { @apply leading-[1.02]; font-family: var(--cp-font-display); font-weight: var(--cp-display-weight); letter-spacing: var(--cp-display-tracking); }
 @utility t-title { @apply text-[28px] font-semibold leading-[1.15] tracking-[-0.02em]; }
 @utility t-title2 { @apply text-[22px] font-semibold leading-[1.2] tracking-[-0.015em]; }
 @utility t-headline { @apply text-[17px] font-medium leading-snug; }
@@ -162,4 +170,102 @@ select.input {
 .animate-sheet { animation: sheet-in 0.26s var(--ease-out-quint) both; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
+}
+
+/* ------------------------------------------------------------------
+   Slide themes. Each one only redefines tokens on a wrapper, so the
+   projector, phones and editor preview re-theme with no component code.
+   The wrapper also carries .theme-bg for a decorative background layer.
+------------------------------------------------------------------- */
+.theme-bg { position: relative; isolation: isolate; }
+.theme-bg::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+
+[data-slide-theme="editorial"] {
+  --cp-canvas: #f3eee4; --cp-surface: #fffdf8; --cp-surface-2: #ebe4d6; --cp-surface-3: #dfd6c4;
+  --cp-line: rgb(60 40 20 / 0.1); --cp-line-strong: rgb(60 40 20 / 0.2);
+  --cp-ink: #1a1714; --cp-ink-2: #6b645b; --cp-ink-3: #a69e92; --cp-ink-inverse: #fffdf8;
+  --cp-accent: #c8321f; --cp-accent-soft: #f7e2de;
+  --cp-good: #2e7d4f; --cp-good-soft: #e3efe6; --cp-bad: #c8321f; --cp-bad-soft: #f7e2de; --cp-warn: #9a6a10; --cp-warn-soft: #f4eacf;
+  --cp-shadow-card: 0 0 0 1px rgb(60 40 20 / 0.06), 0 1px 2px rgb(60 40 20 / 0.05), 0 8px 20px -6px rgb(60 40 20 / 0.1);
+  --cp-font-display: "Fraunces Variable", Georgia, serif; --cp-display-weight: 500; --cp-display-tracking: -0.015em;
+  --cp-opt-1: #c8321f; --cp-opt-2: #1f5f8b; --cp-opt-3: #2e7d4f; --cp-opt-4: #b8860b;
+  --cp-opt-5: #6a4c93; --cp-opt-6: #d2691e; --cp-opt-7: #2a9d8f; --cp-opt-8: #7f5539;
+  color-scheme: light;
+}
+[data-slide-theme="editorial"].theme-bg::before {
+  background-image: radial-gradient(rgb(60 40 20 / 0.06) 1px, transparent 1px);
+  background-size: 22px 22px;
+  mask-image: linear-gradient(to bottom, rgb(0 0 0 / 0.9), transparent 70%);
+}
+
+[data-slide-theme="sorbet"] {
+  --cp-canvas: #fbeee6; --cp-surface: #ffffff; --cp-surface-2: #f7e8ee; --cp-surface-3: #efd9e3;
+  --cp-line: rgb(80 30 60 / 0.08); --cp-line-strong: rgb(80 30 60 / 0.16);
+  --cp-ink: #2b1d2e; --cp-ink-2: #7a6478; --cp-ink-3: #b39db1; --cp-ink-inverse: #ffffff;
+  --cp-accent: #f0566b; --cp-accent-soft: #ffe3e8;
+  --cp-good: #1f9d61; --cp-good-soft: #e1f6ea; --cp-bad: #e0405a; --cp-bad-soft: #ffe3e8; --cp-warn: #c47a12; --cp-warn-soft: #fff0d8;
+  --cp-shadow-card: 0 0 0 1px rgb(80 30 60 / 0.05), 0 2px 4px rgb(80 30 60 / 0.05), 0 10px 24px -8px rgb(80 30 60 / 0.14);
+  --cp-display-tracking: -0.025em;
+  --cp-opt-1: #f0566b; --cp-opt-2: #ff9f43; --cp-opt-3: #2ec27e; --cp-opt-4: #3b82f6;
+  --cp-opt-5: #b762e0; --cp-opt-6: #f5b800; --cp-opt-7: #14b8a6; --cp-opt-8: #ec4899;
+  color-scheme: light;
+}
+[data-slide-theme="sorbet"].theme-bg::before {
+  background: linear-gradient(135deg, #ffe4d1 0%, #fbe3ea 45%, #e9ddfb 100%);
+}
+
+[data-slide-theme="chalk"] {
+  --cp-canvas: #243631; --cp-surface: #2e443e; --cp-surface-2: #37504a; --cp-surface-3: #425d56;
+  --cp-line: rgb(255 255 255 / 0.12); --cp-line-strong: rgb(255 255 255 / 0.22);
+  --cp-ink: #f3f1e7; --cp-ink-2: #b9c2bb; --cp-ink-3: #7f8d88; --cp-ink-inverse: #243631;
+  --cp-accent: #f7d774; --cp-accent-soft: #4a4a33;
+  --cp-good: #a6e3a1; --cp-good-soft: #2f4a3a; --cp-bad: #f4a6a6; --cp-bad-soft: #4a3434; --cp-warn: #f7d774; --cp-warn-soft: #4a4530;
+  --cp-shadow-card: 0 0 0 1px rgb(255 255 255 / 0.08), 0 8px 20px -8px rgb(0 0 0 / 0.5);
+  --cp-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.1), 0 16px 40px -8px rgb(0 0 0 / 0.6);
+  --cp-shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.12), 0 32px 80px -16px rgb(0 0 0 / 0.8);
+  --cp-opt-1: #f7d774; --cp-opt-2: #8fd3c7; --cp-opt-3: #f4a6a6; --cp-opt-4: #a8c5f4;
+  --cp-opt-5: #d9b8f0; --cp-opt-6: #ffc89b; --cp-opt-7: #b5e3a1; --cp-opt-8: #f2b5d4;
+  color-scheme: dark;
+}
+[data-slide-theme="chalk"].theme-bg::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 0.08;
+  mix-blend-mode: screen;
+}
+[data-slide-theme="chalk"] .num, [data-slide-theme="chalk"] [data-join-code] { letter-spacing: 0.02em; }
+
+[data-slide-theme="midnight"] {
+  --cp-canvas: #0b0b12; --cp-surface: #15151f; --cp-surface-2: #1d1d2a; --cp-surface-3: #292938;
+  --cp-line: rgb(255 255 255 / 0.09); --cp-line-strong: rgb(255 255 255 / 0.18);
+  --cp-ink: #f2f2f7; --cp-ink-2: #9a9ab0; --cp-ink-3: #5f5f75; --cp-ink-inverse: #0b0b12;
+  --cp-accent: #8b7cf6; --cp-accent-soft: #241f45;
+  --cp-good: #34d399; --cp-good-soft: #10291f; --cp-bad: #fb7185; --cp-bad-soft: #2d1419; --cp-warn: #fbbf24; --cp-warn-soft: #2a2010;
+  --cp-shadow-card: 0 0 0 1px rgb(255 255 255 / 0.07), 0 8px 24px -8px rgb(0 0 0 / 0.6);
+  --cp-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.09), 0 16px 40px -8px rgb(0 0 0 / 0.7);
+  --cp-shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.1), 0 32px 80px -16px rgb(0 0 0 / 0.9);
+  --cp-opt-1: #8b7cf6; --cp-opt-2: #f59e0b; --cp-opt-3: #34d399; --cp-opt-4: #f472b6;
+  --cp-opt-5: #38bdf8; --cp-opt-6: #fbbf24; --cp-opt-7: #a3e635; --cp-opt-8: #fb7185;
+  color-scheme: dark;
+}
+[data-slide-theme="midnight"].theme-bg::before {
+  background:
+    radial-gradient(60% 50% at 15% 0%, rgb(139 124 246 / 0.28), transparent 70%),
+    radial-gradient(40% 40% at 90% 100%, rgb(56 189 248 / 0.12), transparent 70%);
+}
+
+[data-slide-theme="ocean"] {
+  --cp-canvas: #063a55; --cp-surface: #0f4d68; --cp-surface-2: #155b78; --cp-surface-3: #1c6a89;
+  --cp-line: rgb(255 255 255 / 0.12); --cp-line-strong: rgb(255 255 255 / 0.22);
+  --cp-ink: #eaf6fb; --cp-ink-2: #a7cbdc; --cp-ink-3: #6d9db2; --cp-ink-inverse: #063a55;
+  --cp-accent: #2dd4bf; --cp-accent-soft: #0f4f52;
+  --cp-good: #5eead4; --cp-good-soft: #0f4f52; --cp-bad: #fda4af; --cp-bad-soft: #4d2a36; --cp-warn: #fde68a; --cp-warn-soft: #4d4423;
+  --cp-shadow-card: 0 0 0 1px rgb(255 255 255 / 0.1), 0 8px 24px -8px rgb(0 20 40 / 0.6);
+  --cp-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.12), 0 16px 40px -8px rgb(0 20 40 / 0.7);
+  --cp-shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.14), 0 32px 80px -16px rgb(0 20 40 / 0.9);
+  --cp-opt-1: #2dd4bf; --cp-opt-2: #fbbf24; --cp-opt-3: #f472b6; --cp-opt-4: #93c5fd;
+  --cp-opt-5: #c4b5fd; --cp-opt-6: #fb923c; --cp-opt-7: #a3e635; --cp-opt-8: #f87171;
+  color-scheme: dark;
+}
+[data-slide-theme="ocean"].theme-bg::before {
+  background: linear-gradient(160deg, #052b4a 0%, #084e66 55%, #0a6a7a 100%);
 }

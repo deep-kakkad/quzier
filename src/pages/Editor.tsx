@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plus, Trash2, X, Zap } from 'lucide-react';
 import { api } from '../lib/api';
-import { OPTION_COLORS, letter } from '../lib/colors';
+import { optionColor, letter } from '../lib/colors';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { Field, Segmented, Switch, useDialog } from '../components/ui';
+import ThemePicker from '../components/ThemePicker';
 import {
   MAX_IMAGE_CHARS,
   SLIDE_LABELS,
@@ -127,7 +128,7 @@ export default function Editor() {
     if (!p) return;
     setStatus('saving');
     try {
-      await api(`/presentations/${p.id}`, { method: 'PUT', body: { title: p.title, slides: p.slides } });
+      await api(`/presentations/${p.id}`, { method: 'PUT', body: { title: p.title, slides: p.slides, theme: p.theme } });
       setStatus((s) => (s === 'saving' ? 'saved' : s));
     } catch {
       setStatus('error');
@@ -215,7 +216,7 @@ export default function Editor() {
 
   return (
     <div className="flex h-full flex-col bg-canvas">
-      <header className="flex h-14 shrink-0 items-center gap-2 bg-surface/70 px-3 backdrop-blur-xl">
+      <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 bg-surface/70 px-3 backdrop-blur-xl">
         <Link to="/" className="btn-ghost btn-icon" aria-label="Back to dashboard"><ArrowLeft className="h-4 w-4" /></Link>
         <input
           aria-label="Presentation title"
@@ -227,7 +228,8 @@ export default function Editor() {
           <span className={`h-1.5 w-1.5 rounded-full ${status === 'saved' ? 'bg-good' : status === 'error' ? 'bg-bad' : 'bg-ink-3'}`} />
           {status === 'saved' ? 'Saved' : status === 'error' ? 'Not saved' : 'Saving…'}
         </span>
-        <button className="btn-primary ml-2" onClick={present} disabled={starting || slides.length === 0}>
+        <ThemePicker value={deck.theme} onChange={(theme) => update((p) => ({ ...p, theme }))} />
+        <button className="btn-primary ml-1" onClick={present} disabled={starting || slides.length === 0}>
           <Play className="h-3.5 w-3.5 fill-current" /> Present
         </button>
       </header>
@@ -287,7 +289,11 @@ export default function Editor() {
         <main className="min-h-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
           {slide ? (
             <div className="mx-auto max-w-[900px]">
-              <div key={slide.id} className="animate-pop flex aspect-video flex-col justify-center overflow-hidden rounded-[22px] bg-surface p-8 shadow-float sm:p-12">
+              <div
+                key={`${slide.id}-${deck.theme}`}
+                data-slide-theme={deck.theme}
+                className="theme-bg animate-pop flex aspect-video flex-col justify-center overflow-hidden rounded-[22px] bg-canvas p-8 text-ink shadow-float sm:p-12"
+              >
                 <SlidePreview slide={slide} />
               </div>
               <div className="mt-4 flex items-center justify-between gap-3">
@@ -359,7 +365,7 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
                 <input type="radio" name="correct" aria-label={`Option ${letter(i)} is correct`} className="h-4 w-4 accent-[var(--cp-good)]"
                   checked={slide.correct === i} onChange={() => setSlide({ correct: i })} />
               ) : (
-                <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>{letter(i)}</span>
+                <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-semibold text-white" style={{ background: optionColor(i) }}>{letter(i)}</span>
               )
             }
             onChange={(options, removed) => {
@@ -540,7 +546,7 @@ function SlidePreview({ slide }: { slide: Slide }) {
   if (slide.type === 'heading')
     return (
       <div>
-        <h2 className="text-[clamp(1.5rem,3.5vw,2.75rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-balance">{slide.question || <span className="text-ink-3">Title</span>}</h2>
+        <h2 className="t-hero text-[clamp(1.5rem,3.5vw,2.75rem)] text-balance">{slide.question || <span className="text-ink-3">Title</span>}</h2>
         {slide.body && <p className="mt-5 max-w-2xl whitespace-pre-line text-[clamp(.9rem,1.6vw,1.25rem)] leading-relaxed text-ink-2">{slide.body}</p>}
       </div>
     );
@@ -557,13 +563,13 @@ function SlidePreview({ slide }: { slide: Slide }) {
   return (
     <>
       <p className="eyebrow mb-3 flex items-center gap-1.5"><Icon className="h-3 w-3" /> {isQuiz(slide.type) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
-      <h2 className="mb-6 text-[clamp(1.25rem,2.8vw,2.25rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-balance">{slide.question || <span className="text-ink-3">Your question</span>}</h2>
+      <h2 className="t-hero mb-6 text-[clamp(1.25rem,2.8vw,2.25rem)] leading-[1.12] text-balance">{slide.question || <span className="text-ink-3">Your question</span>}</h2>
       {slide.type === 'type' ? (
         <div className="rounded-xl border border-dashed border-line-strong p-5 text-center text-ink-3">Students type their answer on their phone</div>
       ) : slide.type === 'scale' ? (
         <div className="space-y-3">
           {slide.options.map((o, i) => (
-            <div key={i} className="flex items-center justify-between gap-4 rounded-lg bg-surface-2 px-4 py-2.5">
+            <div key={i} className="flex items-center justify-between gap-4 rounded-lg bg-surface px-4 py-2.5 shadow-card">
               <span className="text-[15px] font-medium">{o || <span className="text-ink-3">Statement {i + 1}</span>}</span>
               <span className="num text-[13px] text-ink-3">1 – {slide.scaleMax ?? 5}</span>
             </div>
@@ -572,8 +578,8 @@ function SlidePreview({ slide }: { slide: Slide }) {
       ) : (
         <div className={`grid gap-2.5 ${slide.type === 'rank' ? '' : 'sm:grid-cols-2'}`}>
           {slide.options.map((o, i) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
-              <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-md text-[13px] font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>
+            <div key={i} className="flex items-center gap-3 rounded-xl bg-surface px-3.5 py-3 shadow-card">
+              <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-md text-[13px] font-semibold text-white" style={{ background: optionColor(i) }}>
                 {slide.type === 'rank' ? i + 1 : letter(i)}
               </span>
               <span className="truncate text-[15px] font-medium">{o || <span className="text-ink-3">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
@@ -598,7 +604,7 @@ function SlideMini({ slide }: { slide: Slide }) {
         {slide.type === 'image' && <span className="h-6 w-full rounded-sm bg-surface-3" />}
         {Array.from({ length: rows }, (_, i) => (
           <span key={i} className="flex items-center gap-1">
-            {slide.type !== 'type' && slide.type !== 'scale' && <span className="h-1.5 w-1.5 rounded-sm" style={{ background: OPTION_COLORS[i % 8] }} />}
+            {slide.type !== 'type' && slide.type !== 'scale' && <span className="h-1.5 w-1.5 rounded-sm" style={{ background: optionColor(i) }} />}
             <span className="h-1.5 flex-1 rounded-sm bg-surface-3" style={{ width: `${70 - i * 12}%` }} />
           </span>
         ))}

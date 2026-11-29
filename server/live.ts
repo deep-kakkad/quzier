@@ -8,7 +8,9 @@ import { isProfane } from './profanity.ts';
 import { rank, scorePoints } from './scoring.ts';
 import { aggregate, isCorrect, validateAnswer } from '../shared/answers.ts';
 import {
+  DEFAULT_THEME,
   REACTIONS,
+  THEME_IDS,
   isInteractive,
   isQuiz,
   type AnswerValue,
@@ -19,7 +21,14 @@ import {
   type Phase,
   type PlayerView,
   type Slide,
+  type ThemeId,
+  type EndSummary,
 } from '../shared/types.ts';
+
+const themeId = (t: unknown): ThemeId => {
+  const id = (t as { id?: unknown } | null)?.id;
+  return THEME_IDS.includes(id as ThemeId) ? (id as ThemeId) : DEFAULT_THEME;
+};
 
 interface Participant {
   id: string;
@@ -61,6 +70,7 @@ interface Live {
   id: string;
   code: string;
   title: string;
+  theme: ThemeId;
   slides: Slide[];
   phase: Phase;
   index: number;
@@ -107,8 +117,8 @@ export class LiveManager {
   // ---------- Session lifecycle ----------
 
   async createSession(presentationId: string): Promise<{ sessionId: string; code: string } | null> {
-    const rows = await this.db.query<{ title: string; slides: Slide[] }>(
-      'SELECT title, slides FROM presentations WHERE id = $1',
+    const rows = await this.db.query<{ title: string; slides: Slide[]; theme: unknown }>(
+      'SELECT title, slides, theme FROM presentations WHERE id = $1',
       [presentationId],
     );
     const p = rows[0];
@@ -116,9 +126,9 @@ export class LiveManager {
     const code = await this.freeCode();
     const sessionId = id();
     await this.db.query(
-      `INSERT INTO sessions (id, presentation_id, title, join_code, slides, state)
-       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb)`,
-      [sessionId, presentationId, p.title, code, JSON.stringify(p.slides), JSON.stringify({ index: -1, phase: 'lobby' })],
+      `INSERT INTO sessions (id, presentation_id, title, join_code, slides, state, theme)
+       VALUES ($1, $2, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb)`,
+      [sessionId, presentationId, p.title, code, JSON.stringify(p.slides), JSON.stringify({ index: -1, phase: 'lobby' }), JSON.stringify({ id: themeId(p.theme) })],
     );
     return { sessionId, code };
   }
@@ -164,7 +174,8 @@ export class LiveManager {
       slides: Slide[];
       state: PersistedState;
       ended_at: string | null;
-    }>('SELECT id, title, join_code, slides, state, ended_at FROM sessions WHERE id = $1', [sessionId]);
+      theme: unknown;
+    }>('SELECT id, title, join_code, slides, state, ended_at, theme FROM sessions WHERE id = $1', [sessionId]);
     const row = rows[0];
     if (!row) return null;
     const st = row.state ?? {};
@@ -172,6 +183,7 @@ export class LiveManager {
       id: row.id,
       code: row.join_code,
       title: row.title,
+      theme: themeId(row.theme),
       slides: row.slides,
       phase: row.ended_at ? 'ended' : (st.phase ?? 'lobby'),
       index: st.index ?? -1,
@@ -524,6 +536,7 @@ export class LiveManager {
       sessionId: s.id,
       code: s.code,
       title: s.title,
+      theme: s.theme,
       phase: s.phase,
       index: s.index,
       total: s.slides.length,
@@ -550,6 +563,34 @@ export class LiveManager {
         author: s.participants.get(q.pid)?.nickname ?? '',
       })),
       qaOpen: s.qaOpen,
+      summary: s.phase === 'ended' ? this.endSummary(s) : null,
+    };
+  }
+
+  /** Participation, accuracy and the questions that stood out; shown when the session ends. */
+  private endSummary(s: Live): EndSummary {
+    const people = [...s.participants.values()].filter((p) => !p.kicked);
+    const joined = people.length;
+    const interactive = s.slides.filter((sl) => isInteractive(sl.type) && s.visited.has(sl.id));
+    const rates = interactive.map((sl) => (joined ? Math.min(1, this.answersFor(s, sl.id).size / joined) : 0));
+    const quiz = interactive
+      .filter((sl) => isQuiz(sl.type))
+      .map((sl) => {
+        const a = [...this.answersFor(s, sl.id).values()];
+        return { question: sl.question, n: a.length, correctPct: a.length ? Math.round((100 * a.filter((x) => x.correct).length) / a.length) : null };
+      })
+      .filter((q): q is { question: string; n: number; correctPct: number } => q.correctPct !== null);
+    const sorted = [...quiz].sort((a, b) => a.correctPct - b.correctPct);
+    const qa = [...s.qa.values()].filter((q) => !q.hidden).sort((a, b) => b.votes.size - a.votes.size);
+    const top = qa[0];
+    return {
+      joined,
+      participation: rates.length && joined ? Math.round((100 * rates.reduce((a, b) => a + b, 0)) / rates.length) : null,
+      accuracy: quiz.length ? Math.round(quiz.reduce((a, q) => a + q.correctPct, 0) / quiz.length) : null,
+      hardest: sorted.length ? { question: sorted[0].question, correctPct: sorted[0].correctPct } : null,
+      easiest: sorted.length > 1 ? { question: sorted[sorted.length - 1].question, correctPct: sorted[sorted.length - 1].correctPct } : null,
+      topQuestion: top ? { text: top.text, votes: top.votes.size, author: s.participants.get(top.pid)?.nickname ?? '' } : null,
+      questionsAsked: qa.length,
     };
   }
 
@@ -605,6 +646,7 @@ export class LiveManager {
     return {
       phase: s.phase,
       title: s.title,
+      theme: s.theme,
       index: s.index,
       total: s.slides.length,
       slide: slide

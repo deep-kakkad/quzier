@@ -1,5 +1,5 @@
 import { Check } from 'lucide-react';
-import { OPTION_COLORS, letter } from '../lib/colors';
+import { optionColor, letter } from '../lib/colors';
 
 interface Props {
   options: string[];
@@ -26,7 +26,7 @@ export default function BarChart({ options, counts, correct, size = 'md' }: Prop
               <span className="flex min-w-0 items-center gap-3 font-medium">
                 <span
                   className={`num grid shrink-0 place-items-center rounded-lg font-semibold text-white ${xl ? 'h-9 w-9 text-lg' : 'h-6 w-6 text-[11px]'}`}
-                  style={{ background: OPTION_COLORS[i % OPTION_COLORS.length] }}
+                  style={{ background: optionColor(i) }}
                 >
                   {letter(i)}
                 </span>
@@ -44,7 +44,7 @@ export default function BarChart({ options, counts, correct, size = 'md' }: Prop
             <div className={`overflow-hidden rounded-md bg-surface-2 ${xl ? 'h-7' : 'h-2.5'}`}>
               <div
                 className="h-full rounded-md transition-[width] duration-700 ease-[var(--ease-out-quint)]"
-                style={{ width: `${(100 * n) / max}%`, background: OPTION_COLORS[i % OPTION_COLORS.length] }}
+                style={{ width: `${(100 * n) / max}%`, background: optionColor(i) }}
               />
             </div>
           </div>

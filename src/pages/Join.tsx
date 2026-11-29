@@ -7,7 +7,7 @@ import {
 import { connectSocket } from '../lib/socket';
 import Logo from '../components/Logo';
 import TimerRing from '../components/TimerRing';
-import { OPTION_COLORS, letter } from '../lib/colors';
+import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
 import { REACTIONS, isChoice, isInteractive, isQuiz, type AnswerValue, type JoinErr, type JoinOk, type PlayerView, type PublicSlide } from '../../shared/types';
@@ -162,7 +162,7 @@ export default function Join() {
     );
 
   return (
-    <Shell nickname={nickname} score={view?.me.score} rank={view?.me.rank ?? null} offline={!online}>
+    <Shell nickname={nickname} score={view?.me.score} rank={view?.me.rank ?? null} offline={!online} theme={view?.theme}>
       {!view ? <Center icon={Loader2} spin title="Connecting…" text={error} /> : <Live view={view} socket={sock.current} />}
     </Shell>
   );
@@ -365,7 +365,7 @@ function ChoiceInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: nu
           style={{ animation: `fade-up .4s ${i * 50}ms var(--ease-out-quint) both` }}
           className={`flex items-center gap-3.5 rounded-2xl bg-surface px-4 text-left text-[17px] font-medium shadow-card transition-[transform,box-shadow] duration-150 active:scale-[0.98] active:shadow-none ${tall ? 'min-h-[76px]' : 'min-h-[64px]'}`}
         >
-          <span className="num grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[15px] font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>{letter(i)}</span>
+          <span className="num grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[15px] font-semibold text-white" style={{ background: optionColor(i) }}>{letter(i)}</span>
           <span className="py-3">{o}</span>
         </button>
       ))}
@@ -438,9 +438,9 @@ function TypeInput({ onSubmit }: { onSubmit: (v: string) => void }) {
   );
 }
 
-function Shell({ children, nickname, score, rank, offline }: { children: ReactNode; nickname?: string; score?: number; rank?: number | null; offline?: boolean }) {
+function Shell({ children, nickname, score, rank, offline, theme }: { children: ReactNode; nickname?: string; score?: number; rank?: number | null; offline?: boolean; theme?: string }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-canvas px-4">
+    <div className="theme-bg flex min-h-dvh flex-col bg-canvas px-4 text-ink" data-slide-theme={theme}>
       <header className="-mx-4 flex h-12 items-center justify-between px-4">
         <Logo className="text-[15px]" mark={22} />
         {nickname && (

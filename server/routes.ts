@@ -7,7 +7,9 @@ import { checkPassword, clearCookie, isAuthed, issueCookie, issueSocketToken, re
 import { rank } from './scoring.ts';
 import { aggregate } from '../shared/answers.ts';
 import {
+  DEFAULT_THEME,
   MAX_IMAGE_CHARS,
+  THEME_IDS,
   isInteractive,
   isQuiz,
   type AnswerValue,
@@ -18,7 +20,11 @@ import {
   type SessionSummary,
   type Slide,
   type SlideType,
+  type ThemeId,
 } from '../shared/types.ts';
+
+const cleanTheme = (t: unknown): ThemeId => (THEME_IDS.includes(t as ThemeId) ? (t as ThemeId) : DEFAULT_THEME);
+const themeOf = (row: unknown): ThemeId => cleanTheme((row as { id?: unknown } | null)?.id);
 
 const TYPES: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'quiz', 'tf', 'type', 'heading', 'image'];
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d == null ? null : String(d));
@@ -111,8 +117,8 @@ export function apiRouter(db: Db, live: LiveManager) {
 
   // ----- Presentations -----
   r.get('/presentations', async (_req, res) => {
-    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slide_count: number; updated_at: Date; session_count: number; first_type: SlideType | null; first_question: string | null; types: SlideType[] | null }>(
-      `SELECT p.id, p.title, p.folder_id, jsonb_array_length(p.slides)::int AS slide_count, p.updated_at,
+    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slide_count: number; updated_at: Date; session_count: number; first_type: SlideType | null; first_question: string | null; types: SlideType[] | null; theme: unknown }>(
+      `SELECT p.id, p.title, p.folder_id, p.theme, jsonb_array_length(p.slides)::int AS slide_count, p.updated_at,
               p.slides->0->>'type' AS first_type, p.slides->0->>'question' AS first_question,
               (SELECT array_agg(sl->>'type') FROM jsonb_array_elements(p.slides) sl) AS types,
               (SELECT count(*)::int FROM sessions s WHERE s.presentation_id = p.id) AS session_count
@@ -127,6 +133,7 @@ export function apiRouter(db: Db, live: LiveManager) {
       sessionCount: x.session_count,
       firstSlide: x.first_type ? { type: x.first_type, question: x.first_question ?? '' } : null,
       types: x.types ?? [],
+      theme: themeOf(x.theme),
     }));
     res.json(out);
   });
@@ -137,27 +144,28 @@ export function apiRouter(db: Db, live: LiveManager) {
     const slides = cleanSlides(req.body?.slides ?? []) ?? [];
     const folderId = typeof req.body?.folderId === 'string' ? req.body.folderId : null;
     await db.query(
-      `INSERT INTO presentations (id, title, slides, folder_id)
-       VALUES ($1, $2, $3::jsonb, (SELECT id FROM folders WHERE id = $4))`,
-      [id, title, JSON.stringify(slides), folderId],
+      `INSERT INTO presentations (id, title, slides, folder_id, theme)
+       VALUES ($1, $2, $3::jsonb, (SELECT id FROM folders WHERE id = $4), $5::jsonb)`,
+      [id, title, JSON.stringify(slides), folderId, JSON.stringify({ id: cleanTheme(req.body?.theme) })],
     );
     res.status(201).json({ id });
   });
 
   r.post('/presentations/:id/duplicate', async (req, res) => {
-    const rows = await db.query<{ title: string; slides: Slide[]; folder_id: string | null }>(
-      'SELECT title, slides, folder_id FROM presentations WHERE id = $1',
+    const rows = await db.query<{ title: string; slides: Slide[]; folder_id: string | null; theme: unknown }>(
+      'SELECT title, slides, folder_id, theme FROM presentations WHERE id = $1',
       [req.params.id],
     );
     const p = rows[0];
     if (!p) return res.status(404).json({ error: 'Not found' });
     const id = crypto.randomUUID();
     const slides = p.slides.map((sl) => ({ ...sl, id: crypto.randomUUID() }));
-    await db.query('INSERT INTO presentations (id, title, slides, folder_id) VALUES ($1, $2, $3::jsonb, $4)', [
+    await db.query('INSERT INTO presentations (id, title, slides, folder_id, theme) VALUES ($1, $2, $3::jsonb, $4, $5::jsonb)', [
       id,
       `${p.title} (copy)`.slice(0, 120),
       JSON.stringify(slides),
       p.folder_id,
+      JSON.stringify(p.theme ?? {}),
     ]);
     res.status(201).json({ id });
   });
@@ -198,13 +206,13 @@ export function apiRouter(db: Db, live: LiveManager) {
   });
 
   r.get('/presentations/:id', async (req, res) => {
-    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slides: Slide[]; updated_at: Date }>(
-      'SELECT id, title, folder_id, slides, updated_at FROM presentations WHERE id = $1',
+    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slides: Slide[]; updated_at: Date; theme: unknown }>(
+      'SELECT id, title, folder_id, slides, updated_at, theme FROM presentations WHERE id = $1',
       [req.params.id],
     );
     const p = rows[0];
     if (!p) return res.status(404).json({ error: 'Not found' });
-    const out: Presentation = { id: p.id, title: p.title, folderId: p.folder_id, slides: p.slides, updatedAt: iso(p.updated_at)! };
+    const out: Presentation = { id: p.id, title: p.title, folderId: p.folder_id, theme: themeOf(p.theme), slides: p.slides, updatedAt: iso(p.updated_at)! };
     res.json(out);
   });
 
@@ -213,8 +221,8 @@ export function apiRouter(db: Db, live: LiveManager) {
     const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 120) || 'Untitled presentation' : null;
     if (!slides || !title) return res.status(400).json({ error: 'Invalid presentation' });
     const rows = await db.query(
-      'UPDATE presentations SET title = $2, slides = $3::jsonb, updated_at = now() WHERE id = $1 RETURNING id',
-      [req.params.id, title, JSON.stringify(slides)],
+      'UPDATE presentations SET title = $2, slides = $3::jsonb, theme = $4::jsonb, updated_at = now() WHERE id = $1 RETURNING id',
+      [req.params.id, title, JSON.stringify(slides), JSON.stringify({ id: cleanTheme(req.body?.theme) })],
     );
     if (!rows.length) return res.status(404).json({ error: 'Not found' });
     res.json({ ok: true });

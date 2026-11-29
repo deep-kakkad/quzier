@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS responses (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (slide_id, participant_id, session_id)
 );
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS theme JSONB NOT NULL DEFAULT '{}'::jsonb;
 CREATE TABLE IF NOT EXISTS qa_questions (
   id TEXT PRIMARY KEY,
   session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,

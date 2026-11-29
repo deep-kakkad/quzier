@@ -1,7 +1,7 @@
 import { EyeOff, RotateCcw } from 'lucide-react';
 import BarChart from './BarChart';
 import DotsChart from './DotsChart';
-import { OPTION_COLORS } from '../lib/colors';
+import { optionTint } from '../lib/colors';
 import { isQuiz, type Slide, type SlideResult } from '../../shared/types';
 
 interface Props {
@@ -73,7 +73,7 @@ export default function ResultView({ slide, result, size = 'md', onToggleText }:
             <li key={item} className="flex items-center gap-4" style={{ animation: `slideIn .4s ${pos * 70}ms var(--ease-out-quint) both` }}>
               <span className={`num w-8 text-right font-semibold text-ink-3 ${xl ? 'text-[30px]' : 'text-[14px]'}`}>{pos + 1}</span>
               <div className={`relative flex-1 overflow-hidden rounded-xl bg-surface shadow-card ${xl ? 'h-16' : 'h-10'}`}>
-                <div className="absolute inset-y-0 left-0 transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${strength * 100}%`, background: `${OPTION_COLORS[item % 8]}22` }} />
+                <div className="absolute inset-y-0 left-0 transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${strength * 100}%`, background: optionTint(item) }} />
                 <div className={`relative flex h-full items-center justify-between px-5 font-medium ${xl ? 'text-[26px]' : 'text-[14px]'}`}>
                   <span>{slide.options[item]}</span>
                   <span className={`num font-normal text-ink-2 ${xl ? 'text-lg' : 'text-[12px]'}`}>avg. rank {avg ?? '–'}</span>

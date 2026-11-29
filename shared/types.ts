@@ -13,6 +13,11 @@ export type SlideType =
 
 export type ChartStyle = 'bars' | 'dots';
 
+/** Visual themes for the projector, phones and editor preview. Defined in src/lib/themes.ts + index.css. */
+export const THEME_IDS = ['paper', 'editorial', 'sorbet', 'chalk', 'midnight', 'ocean'] as const;
+export type ThemeId = (typeof THEME_IDS)[number];
+export const DEFAULT_THEME: ThemeId = 'paper';
+
 export interface Slide {
   id: string;
   type: SlideType;
@@ -49,6 +54,7 @@ export interface Presentation {
   id: string;
   title: string;
   folderId: string | null;
+  theme: ThemeId;
   slides: Slide[];
   updatedAt: string;
 }
@@ -63,6 +69,7 @@ export interface PresentationSummary {
   /** For the dashboard thumbnail. */
   firstSlide: { type: SlideType; question: string } | null;
   types: SlideType[];
+  theme: ThemeId;
 }
 
 export const SLIDE_LABELS: Record<SlideType, string> = {
@@ -186,10 +193,24 @@ export interface QaQuestion {
   voted?: boolean;
 }
 
+/** Shown on the projector when a session ends. */
+export interface EndSummary {
+  joined: number;
+  /** Average share of joined students who answered each interactive slide, 0–100. */
+  participation: number | null;
+  /** Average % correct across quiz slides. */
+  accuracy: number | null;
+  hardest: { question: string; correctPct: number } | null;
+  easiest: { question: string; correctPct: number } | null;
+  topQuestion: { text: string; votes: number; author: string } | null;
+  questionsAsked: number;
+}
+
 export interface HostView {
   sessionId: string;
   code: string;
   title: string;
+  theme: ThemeId;
   phase: Phase;
   index: number;
   total: number;
@@ -207,11 +228,13 @@ export interface HostView {
   confused: number;
   qa: QaQuestion[];
   qaOpen: boolean;
+  summary: EndSummary | null;
 }
 
 export interface PlayerView {
   phase: Phase;
   title: string;
+  theme: ThemeId;
   index: number;
   total: number;
   slide: PublicSlide | null;

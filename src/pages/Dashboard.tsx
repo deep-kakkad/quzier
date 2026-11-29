@@ -6,6 +6,7 @@ import { timeAgo } from '../lib/hooks';
 import Logo from '../components/Logo';
 import { EmptyState, LiveDot, Menu, menuItem, useDialog } from '../components/ui';
 import { SLIDE_ICONS } from '../lib/slideIcons';
+import { themeMeta } from '../lib/themes';
 import { SLIDE_LABELS, newSlide, type Folder, type PresentationSummary, type SessionSummary, type Slide } from '../../shared/types';
 
 const uid = () => crypto.randomUUID();
@@ -277,14 +278,16 @@ function DeckThumb({ deck }: { deck: PresentationSummary }) {
   const first = deck.firstSlide;
   const Icon = first ? SLIDE_ICONS[first.type] : LayoutGrid;
   const kinds = [...new Set(deck.types)].slice(0, 6);
+  const t = themeMeta(deck.theme);
   return (
-    <div className="relative aspect-[16/10] bg-surface-2 p-5">
-      <div className="flex h-full flex-col justify-between rounded-lg bg-surface p-4 shadow-card transition-transform duration-300 group-hover:scale-[1.02]">
+    <div className="relative aspect-[16/10] p-5" style={{ background: t.preview.bg }}>
+      <div className="flex h-full flex-col justify-between rounded-lg p-4 shadow-card transition-transform duration-300 group-hover:scale-[1.02]"
+        style={{ background: t.dark ? 'rgb(255 255 255 / 0.08)' : t.preview.surface, color: t.preview.ink }}>
         <div>
-          <p className="eyebrow mb-1.5 flex items-center gap-1.5 text-[10px]"><Icon className="h-3 w-3" />{first ? SLIDE_LABELS[first.type] : 'Empty'}</p>
-          <p className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-0.01em]">{first?.question || deck.title}</p>
+          <p className="eyebrow mb-1.5 flex items-center gap-1.5 text-[10px]" style={{ color: t.preview.ink, opacity: 0.55 }}><Icon className="h-3 w-3" />{first ? SLIDE_LABELS[first.type] : 'Empty'}</p>
+          <p className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-0.01em]" style={{ fontFamily: t.preview.serif ? '"Fraunces Variable", Georgia, serif' : undefined }}>{first?.question || deck.title}</p>
         </div>
-        <div className="flex items-center gap-1.5 text-ink-3">
+        <div className="flex items-center gap-1.5" style={{ color: t.preview.ink, opacity: 0.45 }}>
           {kinds.map((k) => {
             const K = SLIDE_ICONS[k];
             return <K key={k} className="h-3.5 w-3.5" aria-label={SLIDE_LABELS[k]} />;

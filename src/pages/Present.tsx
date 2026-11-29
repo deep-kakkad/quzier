@@ -11,11 +11,11 @@ import QR from '../components/QR';
 import TimerRing from '../components/TimerRing';
 import Logo from '../components/Logo';
 import { LiveDot, useDialog } from '../components/ui';
-import { OPTION_COLORS, letter } from '../lib/colors';
+import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
-import { SLIDE_LABELS, isInteractive, isQuiz, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
+import { SLIDE_LABELS, isInteractive, isQuiz, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
 
 const fmtCode = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
 type Act = (action: string, extra?: Record<string, unknown>) => void;
@@ -113,7 +113,7 @@ export default function Present() {
   const onSlide = view.slide && ['open', 'closed', 'revealed'].includes(view.phase);
 
   return (
-    <div className="flex h-dvh flex-col bg-canvas">
+    <div className="theme-bg flex h-dvh flex-col bg-canvas text-ink" data-slide-theme={view.theme}>
       {view.phase !== 'lobby' && view.phase !== 'ended' && (
         <header className="flex h-12 shrink-0 items-center justify-between px-8 text-[15px] text-ink-2 lg:px-12">
           <span className="flex items-center gap-3">
@@ -146,19 +146,7 @@ export default function Present() {
             </span>
           ))}
         </div>
-        {view.phase === 'ended' && (
-          <div className="grid h-full place-items-center p-8 text-center">
-            <div className="animate-fade-up">
-              <Logo className="mb-10 text-[17px]" />
-              <h1 className="t-display">Session ended</h1>
-              <p className="t-body mt-4 text-ink-2">{view.participants.length} students took part. Every answer is saved.</p>
-              <div className="mt-10 flex justify-center gap-2">
-                <button className="btn-primary btn-lg" onClick={() => nav(`/results/${view.sessionId}`)}>View results</button>
-                <Link to="/" className="btn-secondary btn-lg">Dashboard</Link>
-              </div>
-            </div>
-          </div>
-        )}
+        {view.phase === 'ended' && view.summary && <Wrap summary={view.summary} title={view.title} onResults={() => nav(`/results/${view.sessionId}`)} />}
       </div>
 
       {view.phase !== 'ended' && (
@@ -173,6 +161,60 @@ export default function Present() {
   );
 }
 
+/** End-of-session summary: what the class did, and the questions that stood out. */
+function Wrap({ summary, title, onResults }: { summary: EndSummary; title: string; onResults: () => void }) {
+  const stats: { label: string; value: string }[] = [{ label: 'joined', value: String(summary.joined) }];
+  if (summary.participation !== null) stats.push({ label: 'took part', value: `${summary.participation}%` });
+  if (summary.accuracy !== null) stats.push({ label: 'correct on average', value: `${summary.accuracy}%` });
+  if (summary.questionsAsked > 0) stats.push({ label: summary.questionsAsked === 1 ? 'question asked' : 'questions asked', value: String(summary.questionsAsked) });
+  return (
+    <div className="mx-auto flex min-h-full max-w-5xl flex-col justify-center px-8 py-12 lg:px-12">
+      <div className="animate-fade-up">
+        <p className="eyebrow mb-4">{title}</p>
+        <h1 className="t-display">That’s a wrap</h1>
+      </div>
+      <div className="mt-12 flex flex-wrap gap-x-14 gap-y-8">
+        {stats.map((s, i) => (
+          <div key={s.label} className="animate-fade-up" style={{ animationDelay: `${120 + i * 80}ms` }}>
+            <Big value={s.value} />
+            <p className="mt-2 text-[17px] text-ink-2">{s.label}</p>
+          </div>
+        ))}
+      </div>
+      {(summary.hardest || summary.topQuestion) && (
+        <div className="mt-12 grid gap-4 md:grid-cols-2">
+          {summary.hardest && (
+            <div className="animate-fade-up rounded-2xl bg-surface p-6 shadow-card" style={{ animationDelay: '460ms' }}>
+              <p className="eyebrow mb-3">Hardest question · <span className="num">{summary.hardest.correctPct}%</span> got it</p>
+              <p className="text-[22px] font-medium leading-snug text-balance">{summary.hardest.question}</p>
+              {summary.easiest && summary.easiest.question !== summary.hardest.question && (
+                <p className="t-footnote mt-4 num">Easiest: {summary.easiest.question} · {summary.easiest.correctPct}%</p>
+              )}
+            </div>
+          )}
+          {summary.topQuestion && (
+            <div className="animate-fade-up rounded-2xl bg-surface p-6 shadow-card" style={{ animationDelay: '540ms' }}>
+              <p className="eyebrow mb-3 flex items-center gap-1.5"><MessageSquare className="h-3.5 w-3.5" /> Most upvoted · <span className="num">{summary.topQuestion.votes}</span></p>
+              <p className="text-[22px] font-medium leading-snug text-balance">{summary.topQuestion.text}</p>
+              <p className="t-footnote mt-4">{summary.topQuestion.author}</p>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="animate-fade-up mt-12 flex gap-2" style={{ animationDelay: '640ms' }}>
+        <button className="btn-primary btn-lg" onClick={onResults}>View full results</button>
+        <Link to="/" className="btn-secondary btn-lg">Dashboard</Link>
+      </div>
+    </div>
+  );
+}
+
+function Big({ value }: { value: string }) {
+  const n = parseInt(value, 10);
+  const shown = useCountUp(0, Number.isFinite(n) ? n : 0, true, 900, 200);
+  return <p className="num text-[64px] font-semibold leading-none tracking-[-0.03em]">{Number.isFinite(n) ? value.replace(String(n), String(shown)) : value}</p>;
+}
+
 function Lobby({ view, joinUrl, joinHost, onKick }: { view: HostView; joinUrl: string; joinHost: string; onKick: (id: string) => void }) {
   return (
     <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center px-8 py-12 lg:px-12">
@@ -185,7 +227,7 @@ function Lobby({ view, joinUrl, joinHost, onKick }: { view: HostView; joinUrl: s
           <p data-join-code className="num mt-3 text-[clamp(4.5rem,13vw,10rem)] font-semibold leading-none tracking-[-0.02em]">{fmtCode(view.code)}</p>
           <p className="t-body mt-6 text-ink-3">or point your phone camera at the code</p>
         </div>
-        <div className="animate-fade-up rounded-[28px] bg-surface p-5 shadow-float" style={{ animationDelay: '120ms' }}>
+        <div className="animate-fade-up rounded-[28px] bg-white p-5 shadow-float" style={{ animationDelay: '120ms' }}>
           <QR text={joinUrl} className="h-52 w-52 rounded-lg lg:h-64 lg:w-64" />
         </div>
       </div>
@@ -236,7 +278,7 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
   if (slide.type === 'heading')
     return (
       <div className="mx-auto flex h-full max-w-5xl flex-col justify-center px-10 py-12">
-        <h1 className="animate-fade-up text-[clamp(3rem,7vw,5.5rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-balance">{slide.question}</h1>
+        <h1 className="t-hero animate-fade-up text-[clamp(3rem,7vw,5.5rem)] text-balance">{slide.question}</h1>
         {slide.body && <p className="animate-fade-up mt-8 max-w-3xl whitespace-pre-line text-[clamp(1.25rem,2.4vw,2rem)] leading-relaxed text-ink-2" style={{ animationDelay: '80ms' }}>{slide.body}</p>}
       </div>
     );
@@ -281,7 +323,7 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
           <div className={`grid gap-3 ${slide.options.length > 3 && slide.type !== 'rank' ? 'md:grid-cols-2' : ''}`}>
             {slide.options.map((o, i) => (
               <Row key={i} i={i}>
-                <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>
+                <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-semibold text-white" style={{ background: optionColor(i) }}>
                   {slide.type === 'rank' ? i + 1 : letter(i)}
                 </span>
                 {o}
