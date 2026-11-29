@@ -269,3 +269,19 @@ select.input {
 [data-slide-theme="ocean"].theme-bg::before {
   background: linear-gradient(160deg, #052b4a 0%, #084e66 55%, #0a6a7a 100%);
 }
+
+/* ---------- Projector stage: the slide sits in a framed panel on a desk ---------- */
+.desk { background: color-mix(in srgb, var(--cp-ink) 7%, var(--cp-canvas)); }
+.stage { box-shadow: var(--cp-shadow-float), 0 0 0 2px var(--cp-stage-stroke, transparent); transition: box-shadow .5s var(--ease-out-quint); }
+.stage[data-state="open"] { --cp-stage-stroke: var(--cp-accent); }
+.stage[data-state="revealed"] { --cp-stage-stroke: var(--cp-good); }
+@keyframes stage-in { from { opacity: 0; transform: translateY(28px) scale(0.985) } to { opacity: 1; transform: none } }
+.stage-in { animation: stage-in .55s var(--ease-out-quint) both; }
+
+/* ---------- Phone celebration ---------- */
+@keyframes edge-good { 0% { box-shadow: inset 0 0 0 0 var(--cp-good); opacity: 1 } 100% { box-shadow: inset 0 0 80px 0 var(--cp-good); opacity: 0 } }
+@keyframes edge-fast { 0% { box-shadow: inset 0 0 0 0 var(--cp-accent); opacity: 1 } 60% { opacity: 1 } 100% { box-shadow: inset 0 0 140px 0 var(--cp-accent); opacity: 0 } }
+.flash-good { animation: edge-good .9s ease-out both; }
+.flash-fast { animation: edge-fast 1.4s ease-out both; }
+@keyframes shimmer { 0% { background-position: -200% 0 } 100% { background-position: 200% 0 } }
+.shimmer { background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%); background-size: 200% 100%; animation: shimmer 2.4s ease-in-out infinite; }

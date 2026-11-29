@@ -45,9 +45,15 @@ export function LobbyGrid({ me, people }: { me: PlayerView['me']; people: NonNul
 
 // ---------- 4. Reveal on the phone ----------
 export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlide; result: NonNullable<PlayerView['result']>; myAnswer: number | null; me: PlayerView['me'] }) {
-  const { correct, points, ms, correctIndex, explanation } = result;
+  const { correct, points, ms, correctIndex, explanation, fastest } = result;
   const [stage, setStage] = useState(0); // 0 settle, 1 highlight, 2 show points
   useEffect(() => {
+    try {
+      if (correct) navigator.vibrate?.(fastest ? [40, 60, 40, 60, 80] : [40, 60, 40]);
+      else navigator.vibrate?.(70);
+    } catch {
+      /* no haptics */
+    }
     const a = setTimeout(() => setStage(1), 250);
     const b = setTimeout(() => setStage(2), 900);
     return () => {
@@ -59,9 +65,10 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
   const order = slide.options.map((_, i) => i).sort((a, b) => (a === correctIndex ? -1 : b === correctIndex ? 1 : a - b));
   return (
     <div className="animate-fade-up flex flex-1 flex-col">
+      {correct && <div className={`pointer-events-none fixed inset-0 z-30 ${fastest ? 'flash-fast' : 'flash-good'}`} aria-hidden />}
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
-          <p className="eyebrow mb-1.5">{correct ? 'Correct' : myAnswer === null ? 'Time’s up' : 'Not quite'}</p>
+          <p className="eyebrow mb-1.5">{correct ? (fastest ? 'Fastest in the room' : 'Correct') : myAnswer === null ? 'Time’s up' : 'Not quite'}</p>
           <h2 className="text-[22px] font-semibold leading-[1.2] tracking-[-0.015em] text-balance">{slide.question}</h2>
         </div>
         <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-white transition-transform duration-500 ${stage ? 'scale-100' : 'scale-0'} ${correct ? 'bg-good' : 'bg-bad'}`}>

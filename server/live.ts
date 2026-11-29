@@ -689,6 +689,15 @@ export class LiveManager {
     return { correct, wrong: answered - correct.length, missed: active.length - answered, speedBonus: slide.speedBonus !== false };
   }
 
+  /** True when this student's correct answer was the quickest in the room. */
+  private isFastest(s: Live, slide: Slide, p: Participant): boolean {
+    const answers = this.answersFor(s, slide.id);
+    const mine = answers.get(p.id);
+    if (!mine?.correct) return false;
+    const best = Math.min(...[...answers.entries()].filter(([pid, a]) => a.correct && !s.participants.get(pid)?.kicked).map(([, a]) => a.ms));
+    return mine.ms === best;
+  }
+
   /** The quiz questions this student saw, with their answer, the right answer and whether they were fastest. */
   private recapFor(s: Live, p: Participant): RecapItem[] {
     const out: RecapItem[] = [];
@@ -747,7 +756,7 @@ export class LiveManager {
         slide && revealed && isScored(slide)
           ? slide.type === 'type'
             ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, accepted: (slide.accepted ?? []).filter(Boolean), explanation: slide.explanation }
-            : { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, correctIndex: slide.correct ?? -1, explanation: slide.explanation }
+            : { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, correctIndex: slide.correct ?? -1, explanation: slide.explanation, fastest: this.isFastest(s, slide, p) }
           : null,
       me: {
         nickname: p.nickname,

@@ -114,7 +114,7 @@ export default function Present() {
   const onSlide = view.slide && ['open', 'closed', 'revealed'].includes(view.phase);
 
   return (
-    <div className="theme-bg flex h-dvh flex-col bg-canvas text-ink" data-slide-theme={view.theme}>
+    <div className="desk flex h-dvh flex-col text-ink" data-slide-theme={view.theme}>
       {view.phase !== 'lobby' && view.phase !== 'ended' && (
         <header className="flex h-12 shrink-0 items-center justify-between px-8 text-[15px] text-ink-2 lg:px-12">
           <span className="flex items-center gap-3">
@@ -128,12 +128,17 @@ export default function Present() {
         </header>
       )}
       {view.index >= 0 && view.phase !== 'podium' && view.phase !== 'ended' && (
-        <div className="mx-8 h-[3px] shrink-0 overflow-hidden rounded-full bg-surface-3 lg:mx-12" aria-hidden>
+        <div className="mx-6 mb-2 h-[3px] shrink-0 overflow-hidden rounded-full bg-ink/10 lg:mx-8" aria-hidden>
           <div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-[var(--ease-out-quint)]" style={{ width: `${((view.index + 1) / view.total) * 100}%` }} />
         </div>
       )}
 
-      <div className="relative min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 px-6 pt-1 pb-3 lg:px-8">
+      <div
+        className="theme-bg stage relative h-full overflow-y-auto rounded-[28px] bg-canvas"
+        data-state={view.phase === 'open' ? 'open' : view.phase === 'revealed' || view.phase === 'correct' ? 'revealed' : undefined}
+      >
+      <div key={`${view.phase === 'open' || view.phase === 'closed' ? 'slide' : view.phase}-${view.index}`} className="stage-in h-full">
         {view.phase === 'lobby' && <Lobby view={view} joinUrl={joinUrl} joinHost={joinHost} onKick={(id) => act('kick', { participantId: id })} onReset={(id) => act('resetName', { participantId: id })} />}
         {onSlide && <SlideStage view={view} act={act} />}
         {view.phase === 'correct' && view.round && view.slide && <CorrectBoard round={view.round} slide={view.slide} />}
@@ -149,6 +154,8 @@ export default function Present() {
           ))}
         </div>
         {view.phase === 'ended' && view.summary && <Wrap summary={view.summary} title={view.title} onResults={() => nav(`/results/${view.sessionId}`)} />}
+      </div>
+      </div>
       </div>
 
       {view.phase !== 'ended' && (
@@ -476,29 +483,30 @@ function Podium({ entries }: { entries: RankEntry[] }) {
     return stopConfetti;
   }, [entries.length]);
   const slots = [entries[1], entries[0], entries[2]];
-  const heights = ['h-40', 'h-60', 'h-28'];
-  const delays = [0.6, 1.2, 0];
+  const delays = [0.5, 1.1, 0];
+  const medal = ['Second', 'First', 'Third'];
   return (
     <div className="flex h-full flex-col items-center justify-center p-8">
       <p className="eyebrow mb-4 flex items-center gap-1.5"><Trophy className="h-3.5 w-3.5" /> Final results</p>
-      <h1 className="t-display mb-16">Winners</h1>
-      <div className="flex items-end gap-4 lg:gap-6">
+      <h1 className="t-display mb-14">Winners</h1>
+      <div className="flex items-end gap-5 lg:gap-8">
         {slots.map((e, i) =>
           e ? (
-            <div key={e.id} className="flex w-40 flex-col items-center lg:w-60" style={{ animation: `pop .4s ${delays[i]}s both` }}>
-              {i === 1 && <Crown className="mb-3 h-8 w-8 text-warn" />}
-              <Avatar id={e.avatar} size={i === 1 ? 64 : 52} className="mb-3 ring-4 ring-surface" />
-              <span className="max-w-full truncate text-[26px] font-semibold lg:text-[30px]">{e.nickname}</span>
-              <span className="num mb-5 text-lg text-ink-2">{e.score.toLocaleString()}</span>
+            <div key={e.id} className="flex flex-col items-center" style={{ animation: `pop .5s ${delays[i]}s var(--ease-spring) both` }}>
               <div
-                className={`animate-rise flex w-full items-start justify-center rounded-t-2xl pt-5 ${heights[i]} ${i === 1 ? 'bg-ink text-ink-inverse' : 'bg-surface text-ink shadow-card'}`}
-                style={{ animationDelay: `${delays[i]}s` }}
+                className={`relative flex flex-col items-center rounded-[28px] bg-surface shadow-float ${i === 1 ? 'w-64 px-8 pt-9 pb-7 lg:w-72' : 'w-52 px-6 pt-7 pb-6 lg:w-56'}`}
+                style={i === 1 ? { boxShadow: 'var(--cp-shadow-float), 0 0 0 3px var(--cp-accent)' } : undefined}
               >
-                <span className="num text-[40px] font-semibold">{e.rank}</span>
+                {i === 1 && <span className="shimmer pointer-events-none absolute inset-0 rounded-[28px]" aria-hidden />}
+                {i === 1 && <Crown className="absolute -top-5 h-9 w-9 text-warn drop-shadow" />}
+                <Avatar id={e.avatar} size={i === 1 ? 112 : 80} />
+                <span className={`mt-4 max-w-full truncate font-semibold ${i === 1 ? 'text-[32px]' : 'text-[24px]'}`}>{e.nickname}</span>
+                <span className="num mt-1 text-lg text-ink-2">{e.score.toLocaleString()} points</span>
+                <span className={`eyebrow mt-4 rounded-full px-3 py-1 ${i === 1 ? 'bg-accent text-white' : 'bg-surface-2'}`}>{medal[i]}</span>
               </div>
             </div>
           ) : (
-            <div key={i} className="w-40 lg:w-60" />
+            <div key={i} className="w-52 lg:w-56" />
           ),
         )}
       </div>

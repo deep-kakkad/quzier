@@ -280,7 +280,7 @@ export interface PlayerView {
   /** This student's answer on the current slide, if any. */
   myAnswer: AnswerValue | null;
   /** Filled in after reveal on quiz slides. */
-  result: { correct: boolean; points: number; ms: number | null; correctIndex?: number; accepted?: string[]; explanation?: string } | null;
+  result: { correct: boolean; points: number; ms: number | null; correctIndex?: number; accepted?: string[]; explanation?: string; fastest?: boolean } | null;
   /** Everyone in the room, while in the lobby (so the phone can show who's here). */
   lobby: { id: string; nickname: string; avatar: number }[] | null;
   /** Personal recap of quiz questions, once the session is over. */
