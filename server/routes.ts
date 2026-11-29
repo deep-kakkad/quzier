@@ -12,6 +12,7 @@ import {
   THEME_IDS,
   isInteractive,
   isQuiz,
+  isScored,
   type AnswerValue,
   type Folder,
   type Presentation,
@@ -58,7 +59,11 @@ export function cleanSlides(input: unknown): Slide[] | null {
       const c = Number(r.correct);
       slide.correct = Number.isInteger(c) && c >= 0 && c < options.length ? c : 0;
     }
-    if (isQuiz(type) && typeof r.explanation === 'string' && r.explanation.trim()) slide.explanation = clean(r.explanation, 240);
+    if (type === 'mcq' && r.correct !== undefined && r.correct !== null) {
+      const c = Number(r.correct);
+      if (Number.isInteger(c) && c >= 0 && c < options.length) slide.correct = c;
+    }
+    if (isScored(slide) && typeof r.explanation === 'string' && r.explanation.trim()) slide.explanation = clean(r.explanation, 240);
     if (type === 'type') {
       const acc = Array.isArray(r.accepted) ? r.accepted.map((a) => clean(a, 60)) : [];
       slide.accepted = (acc.length ? acc : ['']).slice(0, 8);
@@ -73,7 +78,7 @@ export function cleanSlides(input: unknown): Slide[] | null {
       slide.imageUrl = isImageUrl(u) ? u : '';
     }
     if (type === 'mcq' || type === 'ynm' || type === 'quiz' || type === 'tf') slide.chart = r.chart === 'dots' ? 'dots' : 'bars';
-    if (isQuiz(type)) slide.speedBonus = r.speedBonus !== false;
+    if (isScored(slide)) slide.speedBonus = r.speedBonus !== false;
     out.push(slide);
   }
   return out;
@@ -334,7 +339,7 @@ export function apiRouter(db: Db, live: LiveManager) {
     const hidden = (s.state?.hiddenText ?? {}) as Record<string, string[]>;
     const questions = s.slides.filter((sl) => isInteractive(sl.type)).map((sl) => {
       const rs = resp.filter((x) => x.slide_id === sl.id);
-      const quiz = isQuiz(sl.type);
+      const quiz = isScored(sl);
       return {
         slideId: sl.id,
         result: aggregate(sl, rs.map((x) => x.value), hidden[sl.id] ?? [], rs.map((x) => byId.get(x.participant_id)).filter((p): p is NonNullable<typeof p> => !!p).map((p) => ({ id: p.id, nickname: p.nickname, avatar: p.avatar }))),

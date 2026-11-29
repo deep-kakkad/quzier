@@ -16,7 +16,7 @@ import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
-import { SLIDE_LABELS, isInteractive, isQuiz, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
+import { SLIDE_LABELS, isInteractive, isQuiz, isScored, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
 
 const fmtCode = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
 type Act = (action: string, extra?: Record<string, unknown>) => void;
@@ -25,7 +25,7 @@ type Act = (action: string, extra?: Record<string, unknown>) => void;
 function primaryFor(view: HostView): { label: string; action: string } {
   const slide = view.slide;
   const interactive = slide && isInteractive(slide.type);
-  const quiz = slide && isQuiz(slide.type);
+  const quiz = slide && isScored(slide);
   const isLast = view.index === view.total - 1;
   const winners = isLast && view.hasQuiz && view.participants.length > 0;
   if (view.phase === 'lobby') return { label: 'Start', action: 'next' };
@@ -266,7 +266,7 @@ function SlideHeading({ slide, right }: { slide: Slide; right?: React.ReactNode 
   return (
     <div className="mb-10 flex items-start justify-between gap-8">
       <div className="animate-fade-up">
-        <p className="eyebrow mb-4 flex items-center gap-1.5"><Icon className="h-3.5 w-3.5" /> {isQuiz(slide.type) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
+        <p className="eyebrow mb-4 flex items-center gap-1.5"><Icon className="h-3.5 w-3.5" /> {isScored(slide) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
         <h1 className="t-display text-balance">{slide.question}</h1>
       </div>
       {right}

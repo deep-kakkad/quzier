@@ -4,7 +4,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plu
 import { api } from '../lib/api';
 import { optionColor, letter } from '../lib/colors';
 import { SLIDE_ICONS } from '../lib/slideIcons';
-import { Field, Segmented, useDialog } from '../components/ui';
+import { Field, Segmented, Switch, useDialog } from '../components/ui';
 import ThemePicker from '../components/ThemePicker';
 import SharePanel from '../components/SharePanel';
 import { Menu } from '../components/ui';
@@ -14,6 +14,7 @@ import {
   isChoice,
   isInteractive,
   isQuiz,
+  isScored,
   newSlide,
   type Presentation,
   type Slide,
@@ -52,9 +53,9 @@ function changeType(s: Slide, type: SlideType): Slide {
     question: s.question,
     options,
     timer: isQuiz(type) && !isQuiz(s.type) ? base.timer : isInteractive(type) ? s.timer : 0,
-    correct: type === 'quiz' || type === 'tf' ? Math.min(s.correct ?? 0, options.length - 1) : undefined,
+    correct: type === 'quiz' || type === 'tf' ? Math.min(s.correct ?? 0, options.length - 1) : type === 'mcq' && typeof s.correct === 'number' ? Math.min(s.correct, options.length - 1) : undefined,
     chart: base.chart ? (s.chart ?? base.chart) : undefined,
-    speedBonus: isQuiz(type) ? (s.speedBonus ?? true) : undefined,
+    speedBonus: isQuiz(type) ? (s.speedBonus ?? true) : type === 'mcq' ? s.speedBonus : undefined,
   };
 }
 
@@ -364,10 +365,10 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
       {(slide.type === 'mcq' || slide.type === 'quiz') && (
         <Section>
           <ListEditor
-            label={slide.type === 'quiz' ? 'Options · tick the correct one' : 'Options'}
+            label={isScored(slide) ? 'Options · tick the correct one' : 'Options'}
             items={slide.options} min={2} max={8} placeholder={(i) => `Option ${i + 1}`}
             marker={(i) =>
-              slide.type === 'quiz' ? (
+              isScored(slide) ? (
                 <input type="radio" name="correct" aria-label={`Option ${letter(i)} is correct`} className="h-4 w-4 accent-[var(--cp-good)]"
                   checked={slide.correct === i} onChange={() => setSlide({ correct: i })} />
               ) : (
@@ -375,11 +376,22 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
               )
             }
             onChange={(options, removed) => {
-              const c = slide.correct ?? 0;
-              const correct = slide.type === 'quiz' && removed !== undefined ? (c === removed ? 0 : c > removed ? c - 1 : c) : slide.correct;
+              const c = slide.correct;
+              const correct = typeof c === 'number' && removed !== undefined ? (c === removed ? 0 : c > removed ? c - 1 : c) : c;
               setSlide({ options, correct });
             }}
           />
+          {slide.type === 'mcq' && (
+            <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
+              <div>
+                <p className="text-[14px] font-medium">Grade this question</p>
+                <p className="mt-1 text-[12px] leading-snug text-ink-2">
+                  {isScored(slide) ? 'Has a correct answer and earns points, like a quiz.' : 'A poll: no right answer, no points.'}
+                </p>
+              </div>
+              <Switch label="Grade this question" checked={isScored(slide)} onChange={(on) => setSlide({ correct: on ? 0 : undefined, speedBonus: on ? (slide.speedBonus ?? true) : undefined })} />
+            </div>
+          )}
         </Section>
       )}
 
@@ -438,7 +450,7 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
         </Section>
       )}
 
-      {isQuiz(slide.type) && (
+      {isScored(slide) && (
         <Section>
           <Field label="Explanation" hint="Shown on each student's phone right after the reveal. One or two sentences.">
             <textarea id="explanation" rows={3} maxLength={240} className="input resize-none" placeholder="Why this is the answer"
@@ -459,7 +471,7 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
             <Segmented label="Timer" value={slide.timer} onChange={(timer) => setSlide({ timer })}
               options={[{ value: 0, label: 'Off' }, { value: 10, label: '10 s' }, { value: 20, label: '20 s' }, { value: 30, label: '30 s' }, { value: 60, label: '60 s' }]} />
           </Field>
-          {isQuiz(slide.type) && (
+          {isScored(slide) && (
             <Field
               label="Score allocation"
               hint={slide.speedBonus !== false ? '1000 points for an instant correct answer, down to 500 at the end of the timer.' : 'Every correct answer gets 1000 points, however fast.'}
@@ -588,7 +600,7 @@ function SlidePreview({ slide }: { slide: Slide }) {
   const Icon = SLIDE_ICONS[slide.type];
   return (
     <>
-      <p className="eyebrow mb-3 flex items-center gap-1.5"><Icon className="h-3 w-3" /> {isQuiz(slide.type) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
+      <p className="eyebrow mb-3 flex items-center gap-1.5"><Icon className="h-3 w-3" /> {isScored(slide) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
       <h2 className="t-hero mb-6 text-[clamp(1.25rem,2.8vw,2.25rem)] leading-[1.12] text-balance">{slide.question || <span className="text-ink-3">Your question</span>}</h2>
       {slide.type === 'type' || slide.type === 'draw' ? (
         <div className="rounded-xl border border-dashed border-line-strong p-5 text-center text-ink-3">
@@ -611,7 +623,7 @@ function SlidePreview({ slide }: { slide: Slide }) {
                 {slide.type === 'rank' ? i + 1 : letter(i)}
               </span>
               <span className="truncate text-[15px] font-medium">{o || <span className="text-ink-3">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
-              {(slide.type === 'quiz' || slide.type === 'tf') && slide.correct === i && <Check className="ml-auto h-4 w-4 text-good" strokeWidth={2.5} />}
+              {isScored(slide) && slide.correct === i && <Check className="ml-auto h-4 w-4 text-good" strokeWidth={2.5} />}
             </div>
           ))}
         </div>

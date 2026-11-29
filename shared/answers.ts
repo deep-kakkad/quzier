@@ -49,7 +49,7 @@ export function validateAnswer(slide: Slide, raw: unknown): AnswerValue | null {
 
 /** true/false for scored slides, null for polls. */
 export function isCorrect(slide: Slide, value: AnswerValue): boolean | null {
-  if (slide.type === 'quiz' || slide.type === 'tf') return value === slide.correct;
+  if (slide.type === 'quiz' || slide.type === 'tf' || (slide.type === 'mcq' && typeof slide.correct === 'number')) return value === slide.correct;
   if (slide.type === 'type') {
     const n = normalizeText(String(value));
     return (slide.accepted ?? []).some((a) => normalizeText(a) === n && n !== '');

@@ -14,7 +14,7 @@ import TimerRing from '../components/TimerRing';
 import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
-import { REACTIONS, isChoice, isInteractive, isQuiz, type AnswerValue, type JoinErr, type JoinOk, type JoinStatus, type PlayerView, type PublicSlide } from '../../shared/types';
+import { REACTIONS, isChoice, isInteractive, isQuiz, isScored, type AnswerValue, type JoinErr, type JoinOk, type JoinStatus, type PlayerView, type PublicSlide } from '../../shared/types';
 
 const tokenKey = (code: string) => `classpulse:${code}`;
 const readToken = (code: string) => {
@@ -403,7 +403,7 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
     <div className="animate-fade-up flex flex-1 flex-col">
       <div className="mb-5 flex items-start justify-between gap-4">
         <div>
-          {isQuiz(slide.type) && <p className="eyebrow mb-1.5">Quiz</p>}
+          {isScored(slide) && <p className="eyebrow mb-1.5">Quiz</p>}
           <h2 className="text-[22px] font-semibold leading-[1.2] tracking-[-0.015em] text-balance">{slide.question}</h2>
         </div>
         {left !== null && <TimerRing left={left} total={slide.timer} size={52} />}

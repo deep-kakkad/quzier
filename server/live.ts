@@ -15,6 +15,7 @@ import {
   THEME_IDS,
   isInteractive,
   isQuiz,
+  isScored,
   type AnswerValue,
   type QaQuestion,
   type HostView,
@@ -356,7 +357,7 @@ export class LiveManager {
 
   /** Adds a quiz slide's points to scores once. Returns true if anything changed. */
   private score(s: Live, slide: Slide): boolean {
-    if (!isQuiz(slide.type) || s.scored.has(slide.id)) return false;
+    if (!isScored(slide) || s.scored.has(slide.id)) return false;
     s.scored.add(slide.id);
     for (const [pid, a] of this.answersFor(s, slide.id)) {
       const p = s.participants.get(pid);
@@ -374,7 +375,7 @@ export class LiveManager {
   }
 
   private hasQuiz(s: Live) {
-    return s.slides.some((sl) => isQuiz(sl.type));
+    return s.slides.some((sl) => isScored(sl));
   }
 
   private async end(s: Live) {
@@ -419,10 +420,10 @@ export class LiveManager {
         if (s.phase === 'open' || s.phase === 'closed') this.reveal(s);
         break;
       case 'correct':
-        if ((s.phase === 'revealed' || s.phase === 'leaderboard') && isQuiz(s.slides[s.index]?.type)) s.phase = 'correct';
+        if ((s.phase === 'revealed' || s.phase === 'leaderboard') && isScored(s.slides[s.index] ?? { type: 'heading' })) s.phase = 'correct';
         break;
       case 'leaderboard':
-        if ((s.phase === 'revealed' || s.phase === 'correct') && isQuiz(s.slides[s.index]?.type)) s.phase = 'leaderboard';
+        if ((s.phase === 'revealed' || s.phase === 'correct') && isScored(s.slides[s.index] ?? { type: 'heading' })) s.phase = 'leaderboard';
         break;
       case 'results':
         if (s.phase === 'leaderboard' || s.phase === 'correct') s.phase = 'revealed';
@@ -609,7 +610,7 @@ export class LiveManager {
       result,
       leaderboard:
         s.phase === 'leaderboard' ? this.roundRanking(s).slice(0, 10) : s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 5) : null,
-      round: slide && isQuiz(slide.type) && this.isRevealed(s) ? this.roundSummary(s, slide) : null,
+      round: slide && isScored(slide) && this.isRevealed(s) ? this.roundSummary(s, slide) : null,
       hasQuiz: this.hasQuiz(s),
       confused: [...s.confused].filter((pid) => s.participants.get(pid)?.kicked === false).length,
       qa: this.qaList(s).map((q) => ({
@@ -632,7 +633,7 @@ export class LiveManager {
     const interactive = s.slides.filter((sl) => isInteractive(sl.type) && s.visited.has(sl.id));
     const rates = interactive.map((sl) => (joined ? Math.min(1, this.answersFor(s, sl.id).size / joined) : 0));
     const quiz = interactive
-      .filter((sl) => isQuiz(sl.type))
+      .filter((sl) => isScored(sl))
       .map((sl) => {
         const a = [...this.answersFor(s, sl.id).values()];
         return { question: sl.question, n: a.length, correctPct: a.length ? Math.round((100 * a.filter((x) => x.correct).length) / a.length) : null };
@@ -660,7 +661,7 @@ export class LiveManager {
   private gainedNow(s: Live): Map<string, number> {
     const slide = s.slides[s.index];
     const out = new Map<string, number>();
-    if (!slide || !isQuiz(slide.type) || !s.scored.has(slide.id)) return out;
+    if (!slide || !isScored(slide) || !s.scored.has(slide.id)) return out;
     for (const [pid, a] of this.answersFor(s, slide.id)) if (a.points) out.set(pid, a.points);
     return out;
   }
@@ -692,7 +693,7 @@ export class LiveManager {
   private recapFor(s: Live, p: Participant): RecapItem[] {
     const out: RecapItem[] = [];
     for (const slide of s.slides) {
-      if (!isQuiz(slide.type) || !s.visited.has(slide.id)) continue;
+      if (!isScored(slide) || !s.visited.has(slide.id)) continue;
       const answers = this.answersFor(s, slide.id);
       const mine = answers.get(p.id);
       const correctAnswer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : (slide.options[slide.correct ?? 0] ?? '');
@@ -743,7 +744,7 @@ export class LiveManager {
       timerEndsAt: s.phase === 'open' ? s.timerEndsAt : null,
       myAnswer: mine ? mine.value : null,
       result:
-        slide && revealed && isQuiz(slide.type)
+        slide && revealed && isScored(slide)
           ? slide.type === 'type'
             ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, accepted: (slide.accepted ?? []).filter(Boolean), explanation: slide.explanation }
             : { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, correctIndex: slide.correct ?? -1, explanation: slide.explanation }
@@ -753,7 +754,7 @@ export class LiveManager {
         avatar: p.avatar,
         score: p.score,
         rank: this.hasQuiz(s) ? myRank : null,
-        prevRank: revealed && slide && isQuiz(slide.type) ? (this.roundRanking(s).find((r) => r.id === p.id)?.prevRank ?? null) : null,
+        prevRank: revealed && slide && isScored(slide) ? (this.roundRanking(s).find((r) => r.id === p.id)?.prevRank ?? null) : null,
         gained: revealed ? (this.gainedNow(s).get(p.id) ?? 0) : 0,
       },
       podium: s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 3) : null,

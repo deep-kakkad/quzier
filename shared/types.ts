@@ -101,6 +101,8 @@ export const SLIDE_LABELS: Record<SlideType, string> = {
 
 export const isInteractive = (t: SlideType) => t !== 'heading' && t !== 'image';
 export const isQuiz = (t: SlideType) => t === 'quiz' || t === 'tf' || t === 'type';
+/** Scored slides: quiz types, plus a multiple-choice poll with a correct answer set ("graded"). */
+export const isScored = (s: { type: SlideType; correct?: number }) => isQuiz(s.type) || (s.type === 'mcq' && typeof s.correct === 'number');
 /** Slides answered by picking one option, shown as bars or dots. */
 export const isChoice = (t: SlideType) => t === 'mcq' || t === 'ynm' || t === 'quiz' || t === 'tf';
 

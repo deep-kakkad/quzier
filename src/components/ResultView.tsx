@@ -4,7 +4,7 @@ import { Avatar } from '../lib/avatars';
 import BarChart from './BarChart';
 import DotsChart from './DotsChart';
 import { optionTint } from '../lib/colors';
-import { isQuiz, type Slide, type SlideResult } from '../../shared/types';
+import { isQuiz, isScored, type Slide, type SlideResult } from '../../shared/types';
 
 interface Props {
   slide: Slide;
@@ -20,7 +20,7 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
   const xl = size === 'xl';
   if (result.kind === 'draw') return <SketchMosaic items={result.items} xl={xl} url={sketchUrl ?? (() => '')} />;
   if (result.kind === 'choice') {
-    const correct = isQuiz(slide.type) ? slide.correct : undefined;
+    const correct = isScored(slide) ? slide.correct : undefined;
     return slide.chart === 'dots' ? (
       <DotsChart options={slide.options} counts={result.counts} correct={correct} size={size} />
     ) : (
