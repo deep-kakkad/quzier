@@ -1,4 +1,4 @@
-import { AlignLeft, BarChart3, CheckCheck, Image, ListOrdered, SlidersHorizontal, ThumbsUp, Trophy, Type, type LucideIcon } from 'lucide-react';
+import { AlignLeft, BarChart3, Brush, CheckCheck, Image, ListOrdered, SlidersHorizontal, ThumbsUp, Trophy, Type, type LucideIcon } from 'lucide-react';
 import type { SlideType } from '../../shared/types';
 
 export const SLIDE_ICONS: Record<SlideType, LucideIcon> = {
@@ -9,6 +9,7 @@ export const SLIDE_ICONS: Record<SlideType, LucideIcon> = {
   quiz: Trophy,
   tf: CheckCheck,
   type: Type,
+  draw: Brush,
   heading: AlignLeft,
   image: Image,
 };

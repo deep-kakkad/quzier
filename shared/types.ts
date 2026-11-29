@@ -8,6 +8,7 @@ export type SlideType =
   | 'quiz' // scored: one correct option
   | 'tf' // scored: true / false
   | 'type' // scored: type the answer
+  | 'draw' // poll: students sketch an answer
   | 'heading' // content: title + text
   | 'image'; // content: image + caption
 
@@ -42,6 +43,8 @@ export interface Slide {
   correct?: number;
   /** Accepted answers for 'type' slides. Matching ignores case, accents, spaces and punctuation. */
   accepted?: string[];
+  /** Quiz slides: one or two sentences shown on students' phones after the reveal. */
+  explanation?: string;
   /** Highest rating for 'scale' slides (lowest is 1). */
   scaleMax?: 5 | 10;
   /** Labels for the low and high end of a 'scale' slide, e.g. ["Disagree", "Agree"]. */
@@ -91,6 +94,7 @@ export const SLIDE_LABELS: Record<SlideType, string> = {
   quiz: 'Quiz',
   tf: 'True / False',
   type: 'Type the answer',
+  draw: 'Sketch',
   heading: 'Heading',
   image: 'Image',
 };
@@ -123,6 +127,8 @@ export function newSlide(type: SlideType, id: string): Slide {
       return { id, type, question: '', body: '', options: [], timer: 0 };
     case 'image':
       return { id, type, question: '', options: [], imageUrl: '', timer: 0 };
+    case 'draw':
+      return { id, type, question: '', options: [], timer: 0 };
   }
 }
 
@@ -135,7 +141,11 @@ export type SlideResult =
   | { kind: 'choice'; counts: number[] }
   | { kind: 'scale'; max: number; averages: (number | null)[]; dist: number[][] }
   | { kind: 'rank'; avgRank: (number | null)[]; order: number[] }
-  | { kind: 'text'; correctCount: number; total: number; groups: TextGroup[] };
+  | { kind: 'text'; correctCount: number; total: number; groups: TextGroup[] }
+  | { kind: 'draw'; items: { id: string; nickname: string; avatar: number }[] };
+
+/** Sketch answers are PNG data URLs; kept small enough to store with the answer. */
+export const MAX_SKETCH_CHARS = 160_000;
 
 export interface TextGroup {
   key: string; // normalised text
@@ -168,6 +178,19 @@ export interface PublicSlide {
   scaleLabels?: [string, string];
   imageUrl?: string;
   timer: number;
+}
+
+/** One quiz question as the student experienced it; for the end-of-lesson recap. */
+export interface RecapItem {
+  question: string;
+  correct: boolean | null;
+  myAnswer: string | null;
+  correctAnswer: string;
+  explanation?: string;
+  points: number;
+  ms: number | null;
+  /** This student answered correctly before anyone else. */
+  fastest: boolean;
 }
 
 export interface RankEntry {
@@ -255,7 +278,11 @@ export interface PlayerView {
   /** This student's answer on the current slide, if any. */
   myAnswer: AnswerValue | null;
   /** Filled in after reveal on quiz slides. */
-  result: { correct: boolean; points: number; ms: number | null; correctIndex?: number; accepted?: string[] } | null;
+  result: { correct: boolean; points: number; ms: number | null; correctIndex?: number; accepted?: string[]; explanation?: string } | null;
+  /** Everyone in the room, while in the lobby (so the phone can show who's here). */
+  lobby: { id: string; nickname: string; avatar: number }[] | null;
+  /** Personal recap of quiz questions, once the session is over. */
+  recap: RecapItem[] | null;
   me: { nickname: string; avatar: number; score: number; rank: number | null; prevRank: number | null; gained: number };
   podium: RankEntry[] | null;
   confused: boolean;

@@ -305,7 +305,7 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
       <SlideHeading slide={slide} right={left !== null && view.phase === 'open' ? <TimerRing left={left} total={slide.timer} size={88} /> : undefined} />
       <div className="flex flex-1 flex-col justify-center">
         {revealed ? (
-          <ResultView slide={slide} result={view.result!} size="xl" onToggleText={(key, hide) => act(hide ? 'hideText' : 'showText', { key })} />
+          <ResultView slide={slide} result={view.result!} size="xl" onToggleText={(key, hide) => act(hide ? 'hideText' : 'showText', { key })} sketchUrl={(pid) => `/api/sessions/${view.sessionId}/sketch/${slide.id}/${pid}`} />
         ) : slide.type === 'type' ? (
           <div className="animate-fade-up rounded-3xl border-2 border-dashed border-line-strong p-16 text-center text-[26px] text-ink-3">
             Type your answer on your phone

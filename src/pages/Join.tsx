@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { connectSocket } from '../lib/socket';
 import { Avatar, suggestNickname } from '../lib/avatars';
+import { EndCard, LobbyGrid, RevealCards, SketchInput } from '../components/phone';
 import { LiveDot } from '../components/ui';
 import { Dices } from 'lucide-react';
 import Logo from '../components/Logo';
@@ -329,7 +330,7 @@ function QaSheet({ view, socket, onClose }: { view: PlayerView; socket: Socket |
 
 function describe(slide: PublicSlide, a: AnswerValue): string {
   if (typeof a === 'number') return `You chose ${letter(a)} · ${slide.options[a]}`;
-  if (typeof a === 'string') return `You answered “${a}”`;
+  if (typeof a === 'string') return a.startsWith('data:image') ? 'Your sketch is on its way to the screen' : `You answered “${a}”`;
   if (slide.type === 'rank') return a.map((item, i) => `${i + 1}. ${slide.options[item]}`).join('   ');
   return `Your ratings: ${a.join(', ')}`;
 }
@@ -350,9 +351,12 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
     return stopConfetti;
   }, [view.phase, view.podium, view.me.nickname]);
 
-  if (view.phase === 'lobby')
+  if (view.phase === 'lobby') {
+    if (view.lobby && view.lobby.length) return <LobbyGrid me={view.me} people={view.lobby} />;
     return <Center icon={CircleCheck} tone="good" title={`You’re in, ${view.me.nickname}`} text="Waiting for the teacher to start. Keep this page open." />;
+  }
   if (view.phase === 'ended' || view.phase === 'podium') {
+    if (view.recap) return <EndCard me={view.me} recap={view.recap} podium={view.podium} title={view.title} />;
     const r = view.me.rank;
     const top = view.podium?.find((p) => p.nickname === view.me.nickname);
     return (
@@ -371,6 +375,7 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
   const answered = view.myAnswer ?? pending;
 
   if (view.phase === 'revealed' || view.phase === 'correct') {
+    if (view.result && isChoice(slide.type)) return <RevealCards slide={slide} result={view.result} myAnswer={typeof answered === 'number' ? answered : null} me={view.me} />;
     if (view.result) return <ResultCard result={view.result} slide={slide} answered={answered !== null} me={view.me} />;
     return <Center icon={BarChart3} title="Results are on the screen" text={answered !== null ? describe(slide, answered) : undefined} />;
   }
@@ -407,6 +412,7 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
       {slide.type === 'scale' && <ScaleInput slide={slide} onSubmit={submit} />}
       {slide.type === 'rank' && <RankInput slide={slide} onSubmit={submit} />}
       {slide.type === 'type' && <TypeInput onSubmit={submit} />}
+      {slide.type === 'draw' && <SketchInput onSubmit={submit} />}
       {err && <p className="mt-3 text-center text-[13px] text-bad">{err}</p>}
     </div>
   );
@@ -537,7 +543,7 @@ function Center({ icon: Icon, title, text, extra, tone = 'neutral', spin }: { ic
 
 /** After a quiz question: right/wrong, points counting up, answer time and current position. */
 function ResultCard({ result, slide, answered, me }: { result: NonNullable<PlayerView['result']>; slide: PublicSlide; answered: boolean; me: PlayerView['me'] }) {
-  const { correct, points, ms, correctIndex, accepted } = result;
+  const { correct, points, ms, correctIndex, accepted, explanation } = result;
   const shown = useCountUp(0, points, correct, 900, 250);
   return (
     <div className="animate-pop flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-10 text-center">
@@ -555,6 +561,7 @@ function ResultCard({ result, slide, answered, me }: { result: NonNullable<Playe
           Answer <span className="font-medium text-ink">{accepted ? accepted.join(' / ') : `${letter(correctIndex ?? 0)} · ${slide.options[correctIndex ?? 0]}`}</span>
         </p>
       )}
+      {explanation && <p className="t-body mt-3 max-w-xs rounded-xl bg-surface p-3.5 text-left text-ink-2 shadow-card"><span className="font-medium text-ink">Why: </span>{explanation}</p>}
       {me.rank && <p className="num chip mt-5 h-9 bg-surface px-4 shadow-card">#{me.rank} · {me.score.toLocaleString()} points</p>}
     </div>
   );

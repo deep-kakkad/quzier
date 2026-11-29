@@ -26,7 +26,7 @@ import {
 const cleanTheme = (t: unknown): ThemeId => (THEME_IDS.includes(t as ThemeId) ? (t as ThemeId) : DEFAULT_THEME);
 const themeOf = (row: unknown): ThemeId => cleanTheme((row as { id?: unknown } | null)?.id);
 
-const TYPES: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'quiz', 'tf', 'type', 'heading', 'image'];
+const TYPES: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'quiz', 'tf', 'type', 'draw', 'heading', 'image'];
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d == null ? null : String(d));
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 const isImageUrl = (u: string) => /^https:\/\/\S+$/.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u);
@@ -43,7 +43,7 @@ export function cleanSlides(input: unknown): Slide[] | null {
     let options = Array.isArray(r.options) ? r.options.map((o) => clean(o, 120)) : [];
     if (type === 'ynm') options = ['Yes', 'No', 'Maybe'];
     else if (type === 'tf') options = ['True', 'False'];
-    else if (type === 'heading' || type === 'image' || type === 'type') options = [];
+    else if (type === 'heading' || type === 'image' || type === 'type' || type === 'draw') options = [];
     else if (type === 'scale') options = options.slice(0, 6);
     else options = options.slice(0, 8);
     const slide: Slide = {
@@ -58,6 +58,7 @@ export function cleanSlides(input: unknown): Slide[] | null {
       const c = Number(r.correct);
       slide.correct = Number.isInteger(c) && c >= 0 && c < options.length ? c : 0;
     }
+    if (isQuiz(type) && typeof r.explanation === 'string' && r.explanation.trim()) slide.explanation = clean(r.explanation, 240);
     if (type === 'type') {
       const acc = Array.isArray(r.accepted) ? r.accepted.map((a) => clean(a, 60)) : [];
       slide.accepted = (acc.length ? acc : ['']).slice(0, 8);
@@ -108,6 +109,17 @@ export function apiRouter(db: Db, live: LiveManager) {
     const found = await live.lookupCode(req.params.code);
     if (!found) return res.status(404).json({ error: 'No session with that code.' });
     res.json(found.status);
+  });
+
+  // A student's sketch, served as PNG (ids are unguessable UUIDs).
+  r.get('/sessions/:id/sketch/:slideId/:participantId', async (req, res) => {
+    const rows = await db.query<{ value: string }>(
+      'SELECT value FROM responses WHERE session_id = $1 AND slide_id = $2 AND participant_id = $3',
+      [req.params.id, req.params.slideId, req.params.participantId],
+    );
+    const m = /^data:image\/png;base64,(.+)$/.exec(String(rows[0]?.value ?? ''));
+    if (!m) return res.status(404).end();
+    res.set('Cache-Control', 'public, max-age=86400, immutable').type('image/png').send(Buffer.from(m[1], 'base64'));
   });
 
   // Everything below needs the teacher to be logged in.
@@ -310,10 +322,11 @@ export function apiRouter(db: Db, live: LiveManager) {
     );
     const s = rows[0];
     if (!s) return res.status(404).json({ error: 'Not found' });
-    const people = await db.query<{ id: string; nickname: string; score: number }>(
-      'SELECT id, nickname, score FROM participants WHERE session_id = $1 AND NOT kicked',
+    const people = await db.query<{ id: string; nickname: string; avatar: number; score: number }>(
+      'SELECT id, nickname, avatar, score FROM participants WHERE session_id = $1 AND NOT kicked',
       [s.id],
     );
+    const byId = new Map(people.map((p) => [p.id, p]));
     const resp = await db.query<{ slide_id: string; participant_id: string; value: AnswerValue; is_correct: boolean | null; answered_ms: number }>(
       'SELECT slide_id, participant_id, value, is_correct, answered_ms FROM responses WHERE session_id = $1',
       [s.id],
@@ -324,7 +337,7 @@ export function apiRouter(db: Db, live: LiveManager) {
       const quiz = isQuiz(sl.type);
       return {
         slideId: sl.id,
-        result: aggregate(sl, rs.map((x) => x.value), hidden[sl.id] ?? []),
+        result: aggregate(sl, rs.map((x) => x.value), hidden[sl.id] ?? [], rs.map((x) => byId.get(x.participant_id)).filter((p): p is NonNullable<typeof p> => !!p).map((p) => ({ id: p.id, nickname: p.nickname, avatar: p.avatar }))),
         responses: rs.length,
         correctPct: quiz && rs.length ? Math.round((100 * rs.filter((x) => x.is_correct).length) / rs.length) : quiz ? 0 : null,
         avgMs: rs.length ? Math.round(rs.reduce((a, x) => a + x.answered_ms, 0) / rs.length) : null,

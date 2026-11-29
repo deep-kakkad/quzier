@@ -1,4 +1,6 @@
-import { EyeOff, RotateCcw } from 'lucide-react';
+import { useState } from 'react';
+import { EyeOff, RotateCcw, X } from 'lucide-react';
+import { Avatar } from '../lib/avatars';
 import BarChart from './BarChart';
 import DotsChart from './DotsChart';
 import { optionTint } from '../lib/colors';
@@ -10,10 +12,13 @@ interface Props {
   size?: 'md' | 'xl';
   /** Teacher controls to hide/show a typed answer (projector only). */
   onToggleText?: (key: string, hide: boolean) => void;
+  /** URL of a student's sketch for 'draw' slides. */
+  sketchUrl?: (participantId: string) => string;
 }
 
-export default function ResultView({ slide, result, size = 'md', onToggleText }: Props) {
+export default function ResultView({ slide, result, size = 'md', onToggleText, sketchUrl }: Props) {
   const xl = size === 'xl';
+  if (result.kind === 'draw') return <SketchMosaic items={result.items} xl={xl} url={sketchUrl ?? (() => '')} />;
   if (result.kind === 'choice') {
     const correct = isQuiz(slide.type) ? slide.correct : undefined;
     return slide.chart === 'dots' ? (
@@ -124,5 +129,35 @@ export default function ResultView({ slide, result, size = 'md', onToggleText }:
         {result.groups.length === 0 && <span className="text-ink-3">No answers.</span>}
       </div>
     </div>
+  );
+}
+
+/** Every student's sketch, tap one to enlarge. */
+function SketchMosaic({ items, xl, url }: { items: { id: string; nickname: string; avatar: number }[]; xl: boolean; url: (id: string) => string }) {
+  const [open, setOpen] = useState<{ id: string; nickname: string; avatar: number } | null>(null);
+  if (items.length === 0) return <p className="text-ink-3">No sketches yet.</p>;
+  const cols = xl ? (items.length <= 2 ? 2 : items.length <= 6 ? 3 : items.length <= 12 ? 4 : 5) : 3;
+  return (
+    <>
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {items.map((it, i) => (
+          <button key={it.id} onClick={() => setOpen(it)} className="group overflow-hidden rounded-xl bg-white text-left shadow-card transition-transform hover:scale-[1.02]" style={{ animation: `pop .35s ${i * 40}ms var(--ease-out-quint) both` }}>
+            <img src={url(it.id)} alt={`Sketch by ${it.nickname}`} className="aspect-[4/3] w-full object-contain" loading="lazy" />
+            <span className={`flex items-center gap-1.5 px-2.5 py-1.5 text-ink ${xl ? 'text-[14px]' : 'text-[12px]'}`}><Avatar id={it.avatar} size={xl ? 20 : 16} />{it.nickname}</span>
+          </button>
+        ))}
+      </div>
+      {open && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6 backdrop-blur-sm" onClick={() => setOpen(null)}>
+          <div className="animate-pop max-h-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-pop" onClick={(e) => e.stopPropagation()}>
+            <img src={url(open.id)} alt={`Sketch by ${open.nickname}`} className="max-h-[78vh] w-auto" />
+            <div className="flex items-center justify-between px-4 py-3 text-ink">
+              <span className="flex items-center gap-2 text-[17px] font-medium"><Avatar id={open.avatar} size={24} />{open.nickname}</span>
+              <button className="btn-ghost btn-sm" onClick={() => setOpen(null)}><X className="h-4 w-4" /> Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

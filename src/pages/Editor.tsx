@@ -20,7 +20,7 @@ import {
   type SlideType,
 } from '../../shared/types';
 
-const TYPE_ORDER: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'quiz', 'tf', 'type', 'heading', 'image'];
+const TYPE_ORDER: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'draw', 'quiz', 'tf', 'type', 'heading', 'image'];
 const TYPE_HINT: Record<SlideType, string> = {
   mcq: 'Pick one option',
   ynm: 'Quick opinion',
@@ -29,11 +29,12 @@ const TYPE_HINT: Record<SlideType, string> = {
   quiz: 'One correct answer',
   tf: 'True or false',
   type: 'Students type it',
+  draw: 'Students sketch it',
   heading: 'Title and text',
   image: 'Picture with caption',
 };
 const GROUPS: { name: string; types: SlideType[] }[] = [
-  { name: 'Polls', types: ['mcq', 'ynm', 'scale', 'rank'] },
+  { name: 'Polls', types: ['mcq', 'ynm', 'scale', 'rank', 'draw'] },
   { name: 'Quiz · scored', types: ['quiz', 'tf', 'type'] },
   { name: 'Content', types: ['heading', 'image'] },
 ];
@@ -431,6 +432,21 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
         </Section>
       )}
 
+      {slide.type === 'draw' && (
+        <Section>
+          <p className="t-footnote">Students draw on their phone with two colours. The projector shows every sketch as a mosaic; tap one to enlarge it.</p>
+        </Section>
+      )}
+
+      {isQuiz(slide.type) && (
+        <Section>
+          <Field label="Explanation" hint="Shown on each student's phone right after the reveal. One or two sentences.">
+            <textarea id="explanation" rows={3} maxLength={240} className="input resize-none" placeholder="Why this is the answer"
+              value={slide.explanation ?? ''} onChange={(e) => setSlide({ explanation: e.target.value })} />
+          </Field>
+        </Section>
+      )}
+
       {isInteractive(slide.type) && (
         <Section title="Presentation">
           {isChoice(slide.type) && (
@@ -574,8 +590,10 @@ function SlidePreview({ slide }: { slide: Slide }) {
     <>
       <p className="eyebrow mb-3 flex items-center gap-1.5"><Icon className="h-3 w-3" /> {isQuiz(slide.type) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
       <h2 className="t-hero mb-6 text-[clamp(1.25rem,2.8vw,2.25rem)] leading-[1.12] text-balance">{slide.question || <span className="text-ink-3">Your question</span>}</h2>
-      {slide.type === 'type' ? (
-        <div className="rounded-xl border border-dashed border-line-strong p-5 text-center text-ink-3">Students type their answer on their phone</div>
+      {slide.type === 'type' || slide.type === 'draw' ? (
+        <div className="rounded-xl border border-dashed border-line-strong p-5 text-center text-ink-3">
+          {slide.type === 'draw' ? 'Students sketch their answer on their phone' : 'Students type their answer on their phone'}
+        </div>
       ) : slide.type === 'scale' ? (
         <div className="space-y-3">
           {slide.options.map((o, i) => (
@@ -605,13 +623,13 @@ function SlidePreview({ slide }: { slide: Slide }) {
 /** Filmstrip thumbnail: enough to recognise the slide, drawn with CSS rather than scaled HTML. */
 function SlideMini({ slide }: { slide: Slide }) {
   const Icon = SLIDE_ICONS[slide.type];
-  const rows = slide.type === 'image' ? 0 : slide.type === 'type' ? 1 : Math.min(slide.options.length, 4);
+  const rows = slide.type === 'image' || slide.type === 'draw' ? 0 : slide.type === 'type' ? 1 : Math.min(slide.options.length, 4);
   return (
     <span className="flex h-full flex-col p-2.5">
       <span className="flex items-center gap-1 text-[8px] font-semibold uppercase tracking-wider text-ink-3"><Icon className="h-2.5 w-2.5" />{SLIDE_LABELS[slide.type]}</span>
       <span className="mt-1 line-clamp-2 text-[10.5px] leading-tight font-semibold tracking-tight text-ink">{slide.question || <span className="text-ink-3">Untitled</span>}</span>
       <span className="mt-auto flex flex-col gap-[3px]">
-        {slide.type === 'image' && <span className="h-6 w-full rounded-sm bg-surface-3" />}
+        {(slide.type === 'image' || slide.type === 'draw') && <span className="h-6 w-full rounded-sm bg-surface-3" />}
         {Array.from({ length: rows }, (_, i) => (
           <span key={i} className="flex items-center gap-1">
             {slide.type !== 'type' && slide.type !== 'scale' && <span className="h-1.5 w-1.5 rounded-sm" style={{ background: optionColor(i) }} />}

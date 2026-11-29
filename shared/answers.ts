@@ -1,6 +1,6 @@
 // Answer validation, correctness and aggregation for every slide type.
 // Shared by the live server, the results API and (for display) the browser.
-import { isChoice, type AnswerValue, type Slide, type SlideResult, type TextGroup } from './types.ts';
+import { MAX_SKETCH_CHARS, isChoice, type AnswerValue, type Slide, type SlideResult, type TextGroup } from './types.ts';
 
 export const MAX_TEXT_ANSWER = 60;
 
@@ -40,6 +40,10 @@ export function validateAnswer(slide: Slide, raw: unknown): AnswerValue | null {
     const v = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_ANSWER);
     return normalizeText(v) ? v : null;
   }
+  if (slide.type === 'draw') {
+    if (typeof raw !== 'string' || raw.length > MAX_SKETCH_CHARS) return null;
+    return /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(raw) ? raw : null;
+  }
   return null;
 }
 
@@ -54,7 +58,8 @@ export function isCorrect(slide: Slide, value: AnswerValue): boolean | null {
 }
 
 /** Aggregates all answers to one slide. `hiddenKeys` are typed answers the teacher hid. */
-export function aggregate(slide: Slide, values: AnswerValue[], hiddenKeys: Iterable<string> = []): SlideResult {
+export function aggregate(slide: Slide, values: AnswerValue[], hiddenKeys: Iterable<string> = [], who: { id: string; nickname: string; avatar: number }[] = []): SlideResult {
+  if (slide.type === 'draw') return { kind: 'draw', items: who };
   if (slide.type === 'scale') {
     const max = slide.scaleMax ?? 5;
     const dist = slide.options.map(() => Array.from({ length: max }, () => 0));

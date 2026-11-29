@@ -72,7 +72,7 @@ export default function Results() {
                       {q.avgMs !== null && <span className="chip num bg-surface-2 text-ink-2">avg {(q.avgMs / 1000).toFixed(1)}s</span>}
                     </div>
                   </div>
-                  <ResultView slide={s} result={q.result} />
+                  <ResultView slide={s} result={q.result} sketchUrl={(pid) => `/api/sessions/${data.id}/sketch/${s.id}/${pid}`} />
                 </div>
               );
             })}

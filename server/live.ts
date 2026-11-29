@@ -26,6 +26,7 @@ import {
   type ThemeId,
   type EndSummary,
   type JoinStatus,
+  type RecapItem,
   type ShareInfo,
 } from '../shared/types.ts';
 
@@ -526,8 +527,12 @@ export class LiveManager {
     socket.data.sessionId = s.id;
     socket.data.participantId = p.id;
     p.sockets.add(socket.id);
-    this.broadcastHost(s);
-    socket.emit('player:view', this.playerView(s, p));
+    // In the lobby every phone shows who's here, so a new arrival is sent to everyone.
+    if (s.phase === 'lobby') this.broadcast(s);
+    else {
+      this.broadcastHost(s);
+      socket.emit('player:view', this.playerView(s, p));
+    }
   }
 
   private answer(s: Live, p: Participant, indexRaw: unknown, valueRaw: unknown): string | null {
@@ -537,7 +542,7 @@ export class LiveManager {
     if (s.timerEndsAt && Date.now() > s.timerEndsAt + GRACE_MS) return 'Time is up.';
     const value = validateAnswer(slide, valueRaw);
     if (value === null) return 'Invalid answer.';
-    if (typeof value === 'string' && isProfane(value)) return 'Please rephrase your answer.';
+    if (typeof value === 'string' && slide.type !== 'draw' && isProfane(value)) return 'Please rephrase your answer.';
     const map = this.answersFor(s, slide.id);
     if (map.has(p.id)) return 'You already answered.';
     const ms = Date.now() - s.slideStartedAt;
@@ -577,7 +582,12 @@ export class LiveManager {
     const answers = slide ? this.answersFor(s, slide.id) : new Map<string, Answer>();
     const showResult = slide && isInteractive(slide.type) && this.isRevealed(s);
     const result = showResult
-      ? aggregate(slide, [...answers.values()].map((a) => a.value), s.hiddenText.get(slide.id) ?? [])
+      ? aggregate(
+          slide,
+          [...answers.values()].map((a) => a.value),
+          s.hiddenText.get(slide.id) ?? [],
+          [...answers.keys()].map((pid) => s.participants.get(pid)).filter((p): p is Participant => !!p && !p.kicked).map((p) => ({ id: p.id, nickname: p.nickname, avatar: p.avatar })),
+        )
       : null;
     const ranked = this.ranked(s);
     return {
@@ -678,6 +688,26 @@ export class LiveManager {
     return { correct, wrong: answered - correct.length, missed: active.length - answered, speedBonus: slide.speedBonus !== false };
   }
 
+  /** The quiz questions this student saw, with their answer, the right answer and whether they were fastest. */
+  private recapFor(s: Live, p: Participant): RecapItem[] {
+    const out: RecapItem[] = [];
+    for (const slide of s.slides) {
+      if (!isQuiz(slide.type) || !s.visited.has(slide.id)) continue;
+      const answers = this.answersFor(s, slide.id);
+      const mine = answers.get(p.id);
+      const correctAnswer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : (slide.options[slide.correct ?? 0] ?? '');
+      let myAnswer: string | null = null;
+      if (mine) myAnswer = typeof mine.value === 'number' ? (slide.options[mine.value] ?? '') : String(mine.value);
+      let fastest = false;
+      if (mine?.correct) {
+        const fastestMs = Math.min(...[...answers.entries()].filter(([pid, a]) => a.correct && !s.participants.get(pid)?.kicked).map(([, a]) => a.ms));
+        fastest = mine.ms === fastestMs;
+      }
+      out.push({ question: slide.question, correct: mine ? !!mine.correct : null, myAnswer, correctAnswer, explanation: slide.explanation, points: mine?.points ?? 0, ms: mine?.ms ?? null, fastest });
+    }
+    return out;
+  }
+
   /** Q&A sorted for display: unanswered first, then most votes, then oldest. */
   private qaList(s: Live) {
     return [...s.qa.values()].sort(
@@ -715,8 +745,8 @@ export class LiveManager {
       result:
         slide && revealed && isQuiz(slide.type)
           ? slide.type === 'type'
-            ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, accepted: (slide.accepted ?? []).filter(Boolean) }
-            : { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, correctIndex: slide.correct ?? -1 }
+            ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, accepted: (slide.accepted ?? []).filter(Boolean), explanation: slide.explanation }
+            : { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, correctIndex: slide.correct ?? -1, explanation: slide.explanation }
           : null,
       me: {
         nickname: p.nickname,
@@ -727,6 +757,11 @@ export class LiveManager {
         gained: revealed ? (this.gainedNow(s).get(p.id) ?? 0) : 0,
       },
       podium: s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 3) : null,
+      lobby:
+        s.phase === 'lobby'
+          ? [...s.participants.values()].filter((x) => !x.kicked).slice(0, 200).map((x) => ({ id: x.id, nickname: x.nickname, avatar: x.avatar }))
+          : null,
+      recap: s.phase === 'podium' || s.phase === 'ended' ? this.recapFor(s, p) : null,
       confused: s.confused.has(p.id),
       qa: this.qaList(s)
         .filter((q) => !q.hidden)
