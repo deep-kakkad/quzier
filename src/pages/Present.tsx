@@ -272,8 +272,9 @@ function Controls({ view, connected, act }: { view: HostView; connected: number;
 
   const showNext = primary.action !== 'next' && view.phase !== 'podium';
 
+  // Right/bottom padding keeps buttons clear of the "Powered by Netlify" badge (fixed, 201x64, bottom-right) on free hosting.
   return (
-    <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 bg-slate-50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+    <div className="flex flex-wrap items-center gap-3 border-t border-slate-200 bg-slate-50 px-4 pt-3 pb-[76px] dark:border-slate-800 dark:bg-slate-900 sm:pb-3 sm:pl-6 sm:pr-[220px]">
       <button className="btn-ghost" onClick={() => act('prev')} disabled={view.phase === 'lobby'}>← Back</button>
 
       <div className="flex flex-1 items-center justify-center gap-4 text-sm sm:text-base">

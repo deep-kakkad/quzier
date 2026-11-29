@@ -281,7 +281,8 @@ function Shell({ children, nickname, score, rank, offline }: { children: React.R
         )}
       </header>
       {offline && <div className="-mx-4 bg-amber-100 px-4 py-1.5 text-center text-sm font-medium text-amber-800">Reconnecting…</div>}
-      <main className="flex flex-1 flex-col">{children}</main>
+      {/* Bottom padding keeps answer buttons clear of the hosting badge in the bottom-right corner. */}
+      <main className="flex flex-1 flex-col pb-20">{children}</main>
     </div>
   );
 }
