@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/hooks';
 import Logo from '../components/Logo';
-import { newSlide, type Folder, type PresentationSummary, type SessionSummary, type Slide } from '../../shared/types';
+import { Check, Copy, Folder as FolderIcon, FolderInput, LayoutGrid, LogOut, MoreHorizontal, Play, Plus, Trash2 } from 'lucide-react';
+import { SLIDE_ICONS } from '../lib/slideIcons';
+import { SLIDE_LABELS, newSlide, type Folder, type PresentationSummary, type SessionSummary, type Slide } from '../../shared/types';
 
 const uid = () => crypto.randomUUID();
 const FOLDER_KEY = 'classpulse:folder';
@@ -130,14 +132,14 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-full">
-      <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/80 backdrop-blur dark:border-slate-800 dark:bg-slate-950/80">
+      <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
           <Logo className="text-lg" />
           <div className="flex items-center gap-2">
             <button className="btn-primary" onClick={() => create()} disabled={busy === 'new'}>
-              <span className="text-lg leading-none">+</span> New presentation
+              <Plus className="h-4 w-4" /> New presentation
             </button>
-            <button className="btn-ghost" onClick={logout}>Log out</button>
+            <button className="btn-ghost" onClick={logout} aria-label="Log out" title="Log out"><LogOut className="h-4 w-4" /></button>
           </div>
         </div>
       </header>
@@ -146,16 +148,16 @@ export default function Dashboard() {
         <div className="flex flex-col gap-6 md:flex-row">
           {/* Folders */}
           <nav aria-label="Folders" className="flex shrink-0 gap-1 overflow-x-auto md:w-52 md:flex-col">
-            <FolderButton active={current === 'all'} onClick={() => setCurrent('all')} label="All presentations" n={count(null)} />
+            <FolderButton active={current === 'all'} onClick={() => setCurrent('all')} label="All presentations" n={count(null)} icon={<LayoutGrid className="h-4 w-4" />} />
             {folders.map((f) => (
-              <FolderButton key={f.id} active={current === f.id} onClick={() => setCurrent(f.id)} label={f.name} n={count(f.id)} icon="📁" />
+              <FolderButton key={f.id} active={current === f.id} onClick={() => setCurrent(f.id)} label={f.name} n={count(f.id)} icon={<FolderIcon className="h-4 w-4" />} />
             ))}
-            <button className="btn-ghost shrink-0 justify-start text-brand-600" onClick={newFolder}>+ New folder</button>
+            <button className="btn-ghost shrink-0 justify-start" onClick={newFolder}><Plus className="h-4 w-4" /> New folder</button>
           </nav>
 
           <section className="min-w-0 flex-1">
             <div className="mb-4 flex flex-wrap items-center gap-2">
-              <h1 className="text-xl font-bold">{currentFolder ? currentFolder.name : 'Presentations'}</h1>
+              <h1 className="text-xl font-semibold tracking-tight">{currentFolder ? currentFolder.name : 'All presentations'}</h1>
               {currentFolder && (
                 <>
                   <button className="btn-ghost px-2 text-sm" onClick={() => renameFolder(currentFolder)}>Rename</button>
@@ -165,11 +167,11 @@ export default function Dashboard() {
             </div>
 
             {items === null ? (
-              <p className="text-slate-400">Loading…</p>
+              <p className="text-zinc-400">Loading…</p>
             ) : visible.length === 0 ? (
               <div className="card flex flex-col items-center gap-4 px-6 py-14 text-center">
-                <p className="text-lg font-semibold">{currentFolder ? 'This folder is empty' : 'No presentations yet'}</p>
-                <p className="max-w-md text-sm text-slate-500">Create a deck of polls and quizzes, then press Present. Students join on their phones with a code.</p>
+                <p className="text-lg font-medium">{currentFolder ? 'This folder is empty' : 'No presentations yet'}</p>
+                <p className="max-w-md text-sm text-zinc-500">Create a deck of polls and quizzes, then press Present. Students join on their phones with a code.</p>
                 <div className="flex flex-wrap justify-center gap-2">
                   <button className="btn-primary" onClick={() => create()}>Create presentation</button>
                   <button className="btn-secondary" onClick={() => create(true)}>Start from a sample quiz</button>
@@ -180,19 +182,17 @@ export default function Dashboard() {
                 {visible.map((p) => (
                   <div key={p.id} className="card group flex flex-col p-5 transition hover:shadow-md">
                     <Link to={`/edit/${p.id}`} className="mb-4 block flex-1">
-                      <div className="mb-3 flex aspect-video items-center justify-center rounded-xl bg-gradient-to-br from-brand-50 to-white p-4 text-center font-semibold text-slate-700 dark:from-slate-800 dark:to-slate-900 dark:text-slate-200">
-                        <span className="line-clamp-3">{p.title}</span>
-                      </div>
-                      <h2 className="truncate font-semibold group-hover:text-brand-600">{p.title}</h2>
-                      <p className="mt-0.5 text-xs text-slate-500">
+                      <DeckThumb deck={p} />
+                      <h2 className="truncate font-medium">{p.title}</h2>
+                      <p className="mt-0.5 text-xs text-zinc-500">
                         {p.slideCount} slide{p.slideCount === 1 ? '' : 's'} · edited {timeAgo(p.updatedAt)}
                         {p.sessionCount > 0 && ` · ran ${p.sessionCount}×`}
-                        {current === 'all' && p.folderId && ` · 📁 ${folders.find((f) => f.id === p.folderId)?.name ?? ''}`}
+                        {current === 'all' && p.folderId && ` · ${folders.find((f) => f.id === p.folderId)?.name ?? ''}`}
                       </p>
                     </Link>
                     <div className="flex items-center gap-2">
                       <button className="btn-primary flex-1" onClick={() => present(p.id)} disabled={busy === p.id || p.slideCount === 0}>
-                        ▶ Present
+                        <Play className="h-3.5 w-3.5 fill-current" /> Present
                       </button>
                       <Link to={`/edit/${p.id}`} className="btn-secondary">Edit</Link>
                       <CardMenu
@@ -213,20 +213,20 @@ export default function Dashboard() {
 
         {sessions.length > 0 && (
           <section className="mt-12">
-            <h2 className="mb-4 text-xl font-bold">Past sessions</h2>
-            <div className="card divide-y divide-slate-100 dark:divide-slate-800">
+            <h2 className="mb-4 text-lg font-semibold tracking-tight">Past sessions</h2>
+            <div className="card divide-y divide-zinc-100 dark:divide-zinc-800">
               {sessions.map((s) => (
                 <div key={s.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3.5">
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-medium">{s.title}</p>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-zinc-500">
                       {new Date(s.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · {s.participants} student{s.participants === 1 ? '' : 's'}
-                      {!s.endedAt && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 font-semibold text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">Live · {s.code}</span>}
+                      {!s.endedAt && <span className="num ml-2 rounded-md bg-emerald-50 px-1.5 py-0.5 font-medium text-emerald-700 ring-1 ring-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:ring-emerald-900">Live · {s.code}</span>}
                     </p>
                   </div>
                   {!s.endedAt && <Link to={`/present/${s.id}`} className="btn-secondary">Resume</Link>}
                   <Link to={`/results/${s.id}`} className="btn-ghost">Results</Link>
-                  <button className="btn-danger px-3" onClick={() => removeSession(s)} aria-label="Delete session" title="Delete">🗑</button>
+                  <button className="btn-danger px-3" onClick={() => removeSession(s)} aria-label="Delete session" title="Delete"><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
             </div>
@@ -237,18 +237,18 @@ export default function Dashboard() {
   );
 }
 
-function FolderButton({ active, onClick, label, n, icon }: { active: boolean; onClick: () => void; label: string; n: number; icon?: string }) {
+function FolderButton({ active, onClick, label, n, icon }: { active: boolean; onClick: () => void; label: string; n: number; icon?: React.ReactNode }) {
   return (
     <button
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={`flex shrink-0 items-center gap-2 rounded-xl px-3 py-2 text-left text-sm font-medium transition ${
-        active ? 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-100' : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+        active ? 'bg-white font-medium text-zinc-900 shadow-xs ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-white dark:ring-zinc-800' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-900'
       }`}
     >
-      {icon && <span>{icon}</span>}
+      {icon && <span className="text-zinc-400">{icon}</span>}
       <span className="max-w-40 flex-1 truncate">{label}</span>
-      <span className="text-xs text-slate-400 tabular-nums">{n}</span>
+      <span className="text-xs text-zinc-400 tabular-nums">{n}</span>
     </button>
   );
 }
@@ -271,26 +271,48 @@ function CardMenu({
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close);
   }, [open]);
-  const item = 'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800';
+  const item = 'flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-zinc-100 disabled:opacity-60 disabled:hover:bg-transparent dark:hover:bg-zinc-800';
   return (
     <div className="relative" ref={ref}>
-      <button className="btn-ghost px-3" onClick={() => setOpen((o) => !o)} aria-label={`More actions for ${title}`} aria-expanded={open}>⋯</button>
+      <button className="btn-ghost px-2.5" onClick={() => setOpen((o) => !o)} aria-label={`More actions for ${title}`} aria-expanded={open}><MoreHorizontal className="h-4 w-4" /></button>
       {open && (
-        <div className="absolute right-0 bottom-full z-20 mb-2 w-56 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl dark:border-slate-700 dark:bg-slate-900" role="menu">
-          <button className={item} role="menuitem" onClick={() => { setOpen(false); onDuplicate(); }}>⧉ Duplicate</button>
-          <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Move to</p>
+        <div className="absolute right-0 bottom-full z-20 mb-2 w-56 rounded-xl border border-zinc-200 bg-white p-1.5 shadow-pop dark:border-zinc-700 dark:bg-zinc-900" role="menu">
+          <button className={item} role="menuitem" onClick={() => { setOpen(false); onDuplicate(); }}><Copy className="h-4 w-4 text-zinc-400" /> Duplicate</button>
+          <p className="eyebrow px-2.5 pt-2 pb-1">Move to</p>
           <button className={item} role="menuitem" disabled={folderId === null} onClick={() => { setOpen(false); onMove(null); }}>
-            {folderId === null ? '✓' : '·'} No folder
+            {folderId === null ? <Check className="h-4 w-4" /> : <FolderInput className="h-4 w-4 text-zinc-400" />} No folder
           </button>
           {folders.map((f) => (
             <button key={f.id} className={item} role="menuitem" disabled={folderId === f.id} onClick={() => { setOpen(false); onMove(f.id); }}>
-              {folderId === f.id ? '✓' : '📁'} <span className="truncate">{f.name}</span>
+              {folderId === f.id ? <Check className="h-4 w-4" /> : <FolderIcon className="h-4 w-4 text-zinc-400" />} <span className="truncate">{f.name}</span>
             </button>
           ))}
-          <div className="my-1 border-t border-slate-100 dark:border-slate-800" />
-          <button className={`${item} text-red-600`} role="menuitem" onClick={() => { setOpen(false); onDelete(); }}>🗑 Delete</button>
+          <div className="my-1 border-t border-zinc-100 dark:border-zinc-800" />
+          <button className={`${item} text-red-600`} role="menuitem" onClick={() => { setOpen(false); onDelete(); }}><Trash2 className="h-4 w-4" /> Delete</button>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A small slide-shaped preview: the first slide's question and the mix of slide types. */
+function DeckThumb({ deck }: { deck: PresentationSummary }) {
+  const first = deck.firstSlide;
+  const Icon = first ? SLIDE_ICONS[first.type] : LayoutGrid;
+  const kinds = [...new Set(deck.types)].slice(0, 5);
+  return (
+    <div className="mb-4 flex aspect-video flex-col justify-between overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
+      <div>
+        <p className="eyebrow mb-1.5 flex items-center gap-1"><Icon className="h-3 w-3" />{first ? SLIDE_LABELS[first.type] : 'Empty'}</p>
+        <p className="line-clamp-2 text-[15px] font-medium leading-snug text-zinc-800 dark:text-zinc-200">{first?.question || deck.title}</p>
+      </div>
+      <div className="flex items-center gap-1.5 text-zinc-400">
+        {kinds.map((k) => {
+          const K = SLIDE_ICONS[k];
+          return <K key={k} className="h-3.5 w-3.5" aria-label={SLIDE_LABELS[k]} />;
+        })}
+        <span className="num ml-auto text-xs">{deck.slideCount}</span>
+      </div>
     </div>
   );
 }

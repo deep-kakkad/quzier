@@ -1,4 +1,4 @@
-// Option colours, used for answer buttons and bars. Chosen to stay distinct for colour-blind viewers
-// when combined with the letter badge on each option.
-export const OPTION_COLORS = ['#6366f1', '#f59e0b', '#10b981', '#ef4444', '#06b6d4', '#a855f7', '#ec4899', '#84cc16'];
+// Data colours for options: distinct hues at similar weight, readable on a projector and
+// paired with a letter on every option so colour is never the only cue.
+export const OPTION_COLORS = ['#3a6ff7', '#e8833a', '#1f9e89', '#d9486d', '#8b6ad8', '#d9a520', '#3b9ccc', '#6f8a3c'];
 export const letter = (i: number) => String.fromCharCode(65 + i);

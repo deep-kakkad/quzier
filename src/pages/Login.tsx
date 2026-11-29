@@ -29,7 +29,7 @@ export default function Login() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <Logo className="text-2xl" />
-          <p className="mt-2 text-sm text-slate-500">Teacher sign-in</p>
+          <p className="mt-3 text-sm text-zinc-500">Sign in to your dashboard</p>
         </div>
         <form onSubmit={submit} className="card space-y-4 p-6">
           <div>
@@ -44,8 +44,8 @@ export default function Login() {
             {busy ? 'Signing in…' : 'Sign in'}
           </button>
         </form>
-        <p className="mt-6 text-center text-sm text-slate-500">
-          Student? <Link to="/join" className="font-semibold text-brand-600 hover:underline">Join a session</Link>
+        <p className="mt-6 text-center text-sm text-zinc-500">
+          Student? <Link to="/join" className="font-medium text-zinc-900 underline-offset-4 hover:underline dark:text-white">Join a session</Link>
         </p>
       </div>
     </div>

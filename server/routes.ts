@@ -66,6 +66,7 @@ export function cleanSlides(input: unknown): Slide[] | null {
       slide.imageUrl = isImageUrl(u) ? u : '';
     }
     if (type === 'mcq' || type === 'ynm' || type === 'quiz' || type === 'tf') slide.chart = r.chart === 'dots' ? 'dots' : 'bars';
+    if (isQuiz(type)) slide.speedBonus = r.speedBonus !== false;
     out.push(slide);
   }
   return out;
@@ -110,8 +111,10 @@ export function apiRouter(db: Db, live: LiveManager) {
 
   // ----- Presentations -----
   r.get('/presentations', async (_req, res) => {
-    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slide_count: number; updated_at: Date; session_count: number }>(
+    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slide_count: number; updated_at: Date; session_count: number; first_type: SlideType | null; first_question: string | null; types: SlideType[] | null }>(
       `SELECT p.id, p.title, p.folder_id, jsonb_array_length(p.slides)::int AS slide_count, p.updated_at,
+              p.slides->0->>'type' AS first_type, p.slides->0->>'question' AS first_question,
+              (SELECT array_agg(sl->>'type') FROM jsonb_array_elements(p.slides) sl) AS types,
               (SELECT count(*)::int FROM sessions s WHERE s.presentation_id = p.id) AS session_count
        FROM presentations p ORDER BY p.updated_at DESC`,
     );
@@ -122,6 +125,8 @@ export function apiRouter(db: Db, live: LiveManager) {
       slideCount: x.slide_count,
       updatedAt: iso(x.updated_at)!,
       sessionCount: x.session_count,
+      firstSlide: x.first_type ? { type: x.first_type, question: x.first_question ?? '' } : null,
+      types: x.types ?? [],
     }));
     res.json(out);
   });

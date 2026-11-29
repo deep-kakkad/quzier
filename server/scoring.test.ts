@@ -15,6 +15,11 @@ test('correct answers score 1000 instantly, 500 at the buzzer', () => {
   assert.equal(scorePoints(true, 99_000, 20), 500);
 });
 
+test('without the speed bonus every correct answer is 1000', () => {
+  assert.equal(scorePoints(true, 19_000, 20, false), 1000);
+  assert.equal(scorePoints(false, 1_000, 20, false), 0);
+});
+
 test('no timer uses a 30 s speed window', () => {
   assert.equal(scorePoints(true, 15_000, 0), 750);
 });

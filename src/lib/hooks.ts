@@ -32,3 +32,27 @@ export function timeAgo(iso: string): string {
   if (d < 30) return `${d} d ago`;
   return new Date(iso).toLocaleDateString();
 }
+
+/** Animates a number from `from` to `to` once `start` is true (ease-out). */
+export function useCountUp(from: number, to: number, start = true, durationMs = 900, delayMs = 0): number {
+  const [value, setValue] = useState(from);
+  useEffect(() => {
+    if (!start) {
+      setValue(from);
+      return;
+    }
+    let raf = 0;
+    const t0 = performance.now() + delayMs;
+    const tick = (now: number) => {
+      const p = Math.min(1, Math.max(0, (now - t0) / durationMs));
+      const eased = 1 - Math.pow(1 - p, 3);
+      setValue(Math.round(from + (to - from) * eased));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [from, to, start, durationMs, delayMs]);
+  return value;
+}
+
+export const seconds = (ms: number) => `${(ms / 1000).toFixed(1)}s`;

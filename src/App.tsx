@@ -16,7 +16,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
       .then((r) => setState(r.authed ? 'in' : 'out'))
       .catch(() => setState('out'));
   }, []);
-  if (state === 'loading') return <div className="grid h-full place-items-center text-slate-400">Loading…</div>;
+  if (state === 'loading') return <div className="grid h-full place-items-center text-zinc-400">Loading…</div>;
   if (state === 'out') return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   return <>{children}</>;
 }

@@ -20,15 +20,15 @@ export default function DotsChart({ options, counts, correct, size = 'md' }: { o
               ))}
             </div>
             <div className="text-center">
-              <div className={`font-bold tabular-nums ${xl ? 'text-3xl' : 'text-base'}`}>
-                {n} <span className={`font-normal text-slate-500 ${xl ? 'text-xl' : 'text-xs'}`}>{total ? Math.round((100 * n) / total) : 0}%</span>
+              <div className={`num font-semibold ${xl ? 'text-3xl' : 'text-base'}`}>
+                {n} <span className={`font-normal text-zinc-500 ${xl ? 'text-xl' : 'text-xs'}`}>{total ? Math.round((100 * n) / total) : 0}%</span>
               </div>
               <div className={`mt-1 flex items-center justify-center gap-1.5 font-medium ${xl ? 'text-xl' : 'text-xs'}`}>
-                <span className={`grid shrink-0 place-items-center rounded font-bold text-white ${xl ? 'h-7 w-7 text-sm' : 'h-4 w-4 text-[9px]'}`} style={{ background: OPTION_COLORS[i % 8] }}>
+                <span className={`num grid shrink-0 place-items-center rounded font-semibold text-white ${xl ? 'h-7 w-7 text-sm' : 'h-4 w-4 text-[9px]'}`} style={{ background: OPTION_COLORS[i % 8] }}>
                   {letter(i)}
                 </span>
                 <span className="line-clamp-2">{opt}</span>
-                {correct === i && <span className="text-emerald-600">✓</span>}
+                {correct === i && <span className="font-semibold text-emerald-600">· correct</span>}
               </div>
             </div>
           </div>

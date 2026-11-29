@@ -6,7 +6,10 @@ import Logo from '../components/Logo';
 import TimerRing from '../components/TimerRing';
 import { OPTION_COLORS, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
-import { useCountdown } from '../lib/hooks';
+import { seconds, useCountdown, useCountUp } from '../lib/hooks';
+import {
+  ArrowDown, ArrowUp, BarChart3, Ban, Check, CircleCheck, CircleHelp, Flag, Hand, Loader2, Lock, MessageSquare, MonitorPlay, Trophy, X, Zap, type LucideIcon,
+} from 'lucide-react';
 import { REACTIONS, isChoice, isInteractive, isQuiz, type AnswerValue, type JoinErr, type JoinOk, type PlayerView, type PublicSlide } from '../../shared/types';
 
 const tokenKey = (code: string) => `classpulse:${code}`;
@@ -117,7 +120,7 @@ export default function Join() {
   if (kicked)
     return (
       <Shell>
-        <Center emoji="🚫" title="You were removed" text="The teacher removed you from this session." />
+        <Center icon={Ban} title="You were removed" text="The teacher removed you from this session." />
       </Shell>
     );
 
@@ -125,9 +128,9 @@ export default function Join() {
     return (
       <Shell>
         <form onSubmit={submitCode} className="mx-auto w-full max-w-sm space-y-4 pt-10">
-          <h1 className="text-center text-2xl font-bold">Join a session</h1>
+          <h1 className="text-center text-2xl font-semibold tracking-tight">Join a session</h1>
           <input
-            className="input py-4 text-center text-3xl font-bold tracking-[0.3em]"
+            className="input code py-4 text-center text-3xl font-semibold tracking-[0.3em]"
             inputMode="numeric" autoComplete="off" placeholder="123 456" maxLength={7} autoFocus
             aria-label="6-digit code" value={code} onChange={(e) => setCode(e.target.value)}
           />
@@ -141,10 +144,10 @@ export default function Join() {
     return (
       <Shell>
         <form onSubmit={submitName} className="mx-auto w-full max-w-sm space-y-4 pt-10">
-          <h1 className="text-center text-2xl font-bold">What's your name?</h1>
-          <p className="text-center text-sm text-slate-500">It appears on the leaderboard.</p>
+          <h1 className="text-center text-2xl font-semibold tracking-tight">What's your name?</h1>
+          <p className="text-center text-sm text-zinc-500">It appears on the leaderboard.</p>
           <input
-            className="input py-4 text-center text-xl font-semibold" maxLength={20} autoFocus autoComplete="nickname"
+            className="input py-4 text-center text-xl font-medium" maxLength={20} autoFocus autoComplete="nickname"
             placeholder="Nickname" aria-label="Nickname" value={nickname} onChange={(e) => setNickname(e.target.value)}
           />
           {error && <p className="text-center text-sm text-red-600">{error}</p>}
@@ -156,7 +159,7 @@ export default function Join() {
   return (
     <Shell nickname={nickname} score={view?.me.score} rank={view?.me.rank ?? null} offline={!online}>
       {!view ? (
-        <Center emoji="⏳" title="Connecting…" text={error} />
+        <Center icon={Loader2} spin title="Connecting…" text={error} />
       ) : (
         <Live view={view} socket={sock.current} />
       )}
@@ -172,9 +175,9 @@ function Live({ view, socket }: { view: PlayerView; socket: Socket | null }) {
   return (
     <>
       {open && (
-        <div className="-mx-4 flex items-center gap-1 border-b border-slate-100 px-3 py-1.5 dark:border-slate-800">
+        <div className="-mx-4 flex items-center gap-0.5 border-b border-zinc-200/70 bg-white px-3 py-1.5 dark:border-zinc-800 dark:bg-zinc-950">
           {REACTIONS.map((e) => (
-            <button key={e} onClick={() => socket?.emit('player:react', e)} className="grid h-10 w-10 place-items-center rounded-full text-xl transition active:scale-90 hover:bg-slate-100 dark:hover:bg-slate-800" aria-label={`React ${e}`}>
+            <button key={e} onClick={() => socket?.emit('player:react', e)} className="grid h-9 w-9 place-items-center rounded-lg text-xl transition active:scale-90 hover:bg-zinc-100 dark:hover:bg-zinc-800" aria-label={`React ${e}`}>
               {e}
             </button>
           ))}
@@ -182,17 +185,17 @@ function Live({ view, socket }: { view: PlayerView; socket: Socket | null }) {
             <button
               onClick={() => socket?.emit('player:confused', !view.confused)}
               aria-pressed={view.confused}
-              className={`ml-1 rounded-full px-3 py-1.5 text-sm font-semibold transition ${view.confused ? 'bg-amber-400 text-amber-950' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}
+              className={`ml-1 rounded-lg px-2.5 py-1.5 text-sm font-medium transition ${view.confused ? 'bg-amber-400 text-amber-950' : 'text-zinc-600 ring-1 ring-zinc-200 dark:text-zinc-300 dark:ring-zinc-800'}`}
             >
-              😕 {view.confused ? 'Confused' : 'I’m lost'}
+              <span className="inline-flex items-center gap-1"><CircleHelp className="h-4 w-4" />{view.confused ? 'Confused' : 'I’m lost'}</span>
             </button>
           )}
           <button
             onClick={() => setQaOpen((o) => !o)}
             aria-expanded={qaOpen}
-            className={`ml-auto rounded-full px-3 py-1.5 text-sm font-semibold ${qaOpen ? 'bg-brand-600 text-white' : 'bg-brand-50 text-brand-700 dark:bg-brand-500/15 dark:text-brand-100'}`}
+            className={`ml-auto rounded-lg px-2.5 py-1.5 text-sm font-medium ${qaOpen ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'text-zinc-700 ring-1 ring-zinc-200 dark:text-zinc-200 dark:ring-zinc-800'}`}
           >
-            💬 Q&amp;A{openQs > 0 && ` ${openQs}`}
+            <span className="inline-flex items-center gap-1"><MessageSquare className="h-4 w-4" />Q&amp;A{openQs > 0 && <span className="num">{openQs}</span>}</span>
           </button>
         </div>
       )}
@@ -219,35 +222,35 @@ function QaSheet({ view, socket, onClose }: { view: PlayerView; socket: Socket |
   return (
     <div className="animate-pop flex flex-1 flex-col py-4">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-xl font-bold">Ask the teacher</h2>
+        <h2 className="text-xl font-semibold tracking-tight">Ask the teacher</h2>
         <button className="btn-ghost px-3" onClick={onClose}>Back</button>
       </div>
       <form onSubmit={ask} className="space-y-2">
         <textarea className="input resize-none" rows={3} maxLength={280} placeholder="Type your question…" aria-label="Your question"
           value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex items-center justify-between">
-          <span className="text-xs text-slate-400">{text.length}/280</span>
+          <span className="text-xs text-zinc-400">{text.length}/280</span>
           <button className="btn-primary" disabled={busy || text.trim().length < 3}>Ask</button>
         </div>
         {err && <p className="text-sm text-red-600">{err}</p>}
       </form>
       <ul className="mt-5 space-y-2">
-        {view.qa.length === 0 && <li className="text-center text-sm text-slate-500">No questions yet. Be the first!</li>}
+        {view.qa.length === 0 && <li className="text-center text-sm text-zinc-500">No questions yet. Be the first!</li>}
         {view.qa.map((q) => (
-          <li key={q.id} className={`flex items-start gap-3 rounded-xl border border-slate-200 p-3 dark:border-slate-800 ${q.answered ? 'opacity-50' : ''}`}>
+          <li key={q.id} className={`flex items-start gap-3 rounded-xl border border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-900 ${q.answered ? 'opacity-50' : ''}`}>
             <button
               onClick={() => socket?.emit('player:vote', q.id)}
               disabled={q.mine}
               aria-pressed={q.voted}
               aria-label={q.voted ? 'Remove upvote' : 'Upvote'}
-              className={`flex w-11 shrink-0 flex-col items-center rounded-lg py-1 text-sm font-bold tabular-nums ${q.voted ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'} disabled:opacity-60`}
+              className={`flex w-11 shrink-0 flex-col items-center num rounded-lg py-1 text-sm font-semibold ${q.voted ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-white text-zinc-600 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-300 dark:ring-zinc-800'} disabled:opacity-60`}
             >
-              <span className="text-xs">▲</span>
+              <ArrowUp className="h-3.5 w-3.5" />
               {q.votes}
             </button>
             <p className={`flex-1 text-sm ${q.answered ? 'line-through' : ''}`}>
               {q.text}
-              {q.mine && <span className="ml-2 text-xs text-slate-400">(you)</span>}
+              {q.mine && <span className="ml-2 text-xs text-zinc-400">(you)</span>}
               {q.answered && <span className="ml-2 text-xs text-emerald-600">answered</span>}
             </p>
           </li>
@@ -282,51 +285,37 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
   }, [view.phase, view.podium, view.me.nickname]);
 
   if (view.phase === 'lobby')
-    return <Center emoji="🎉" title={`You're in, ${view.me.nickname}!`} text="Waiting for the teacher to start. Keep this page open." />;
+    return <Center icon={CircleCheck} tone="good" title={`You're in, ${view.me.nickname}!`} text="Waiting for the teacher to start. Keep this page open." />;
   if (view.phase === 'ended' || view.phase === 'podium') {
     const r = view.me.rank;
     const top = view.podium?.find((p) => p.nickname === view.me.nickname);
     return (
       <Center
-        emoji={top ? ['🥇', '🥈', '🥉'][top.rank - 1] ?? '🏆' : view.phase === 'ended' ? '👋' : '🏁'}
+        icon={top ? Trophy : view.phase === 'ended' ? Hand : Flag}
+        tone={top ? 'gold' : 'neutral'}
         title={view.phase === 'ended' ? 'Thanks for taking part!' : top ? 'You made the podium!' : 'Quiz finished'}
         text={r ? `You finished #${r} with ${view.me.score.toLocaleString()} points.` : 'Look at the screen.'}
       />
     );
   }
-  if (view.phase === 'leaderboard')
-    return <Center emoji="📊" title={view.me.rank ? `You're #${view.me.rank}` : 'Leaderboard'} text={`${view.me.score.toLocaleString()} points so far`} />;
-  if (!slide) return <Center emoji="👀" title="Look at the screen" />;
-  if (!isInteractive(slide.type)) return <Center emoji="👀" title="Look at the screen" text={slide.question} />;
+  if (view.phase === 'leaderboard') return <RankCard me={view.me} />;
+  if (!slide) return <Center icon={MonitorPlay} title="Look at the screen" />;
+  if (!isInteractive(slide.type)) return <Center icon={MonitorPlay} title="Look at the screen" text={slide.question} />;
 
   const answered = view.myAnswer ?? pending;
 
-  if (view.phase === 'revealed') {
-    if (view.result) {
-      const { correct, points, correctIndex, accepted } = view.result;
-      return (
-        <div className={`animate-pop -mx-4 flex flex-1 flex-col items-center justify-center gap-3 px-6 text-center text-white ${correct ? 'bg-emerald-500' : 'bg-rose-500'}`}>
-          <span className="text-7xl">{correct ? '✓' : '✕'}</span>
-          <h2 className="text-3xl font-bold">{correct ? 'Correct!' : answered === null ? "Time's up" : 'Not quite'}</h2>
-          {correct ? (
-            <p className="text-xl font-semibold">+{points} points</p>
-          ) : (
-            <p className="text-lg">Answer: {accepted ? accepted.join(' / ') : `${letter(correctIndex ?? 0)} · ${slide.options[correctIndex ?? 0]}`}</p>
-          )}
-          {view.me.rank && <p className="mt-4 rounded-full bg-white/20 px-4 py-1.5 font-semibold">#{view.me.rank} · {view.me.score.toLocaleString()} pts</p>}
-        </div>
-      );
-    }
-    return <Center emoji="📊" title="Results are on the screen" text={answered !== null ? describe(slide, answered) : undefined} />;
+  if (view.phase === 'revealed' || view.phase === 'correct') {
+    if (view.result) return <ResultCard result={view.result} slide={slide} answered={answered !== null} me={view.me} />;
+    return <Center icon={BarChart3} title="Results are on the screen" text={answered !== null ? describe(slide, answered) : undefined} />;
   }
 
   if (answered !== null)
     return (
-      <Center emoji="✅" title="Answer received" text={describe(slide, answered)}
+      <Center icon={Check} tone="good" title="Answer received" text={describe(slide, answered)}
         extra={left !== null ? <TimerRing left={left} total={slide.timer} size={64} /> : null} />
     );
 
-  if (view.phase === 'closed') return <Center emoji="🔒" title="Voting closed" text="Wait for the results on the screen." />;
+  if (view.phase === 'closed') return <Center icon={Lock} title="Voting closed" text="Wait for the results on the screen." />;
 
   const submit = (value: AnswerValue) => {
     if (pending !== null || !socket) return;
@@ -343,8 +332,8 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
     <div className="flex flex-1 flex-col py-4">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
-          {isQuiz(slide.type) && <p className="text-xs font-semibold uppercase tracking-widest text-brand-600">Quiz</p>}
-          <h2 className="text-xl font-bold leading-snug">{slide.question}</h2>
+          {isQuiz(slide.type) && <p className="eyebrow mb-1">Quiz</p>}
+          <h2 className="text-xl font-semibold leading-snug tracking-tight">{slide.question}</h2>
         </div>
         {left !== null && <TimerRing left={left} total={slide.timer} size={52} />}
       </div>
@@ -363,9 +352,8 @@ function ChoiceInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: nu
     <div className="grid content-start gap-3">
       {slide.options.map((o, i) => (
         <button key={i} onClick={() => onSubmit(i)}
-          className={`flex items-center gap-3 rounded-2xl px-4 text-left text-lg font-semibold text-white shadow-sm transition active:scale-[0.98] ${big ? 'min-h-24' : 'min-h-16'}`}
-          style={{ background: OPTION_COLORS[i % 8] }}>
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-white/25 font-bold">{letter(i)}</span>
+          className={`flex items-center gap-3 rounded-xl border border-zinc-200 bg-white px-3.5 text-left text-lg font-medium shadow-xs transition active:scale-[0.99] active:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 ${big ? 'min-h-20' : 'min-h-16'}`}>
+          <span className="num grid h-9 w-9 shrink-0 place-items-center rounded-lg font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>{letter(i)}</span>
           <span className="py-3">{o}</span>
         </button>
       ))}
@@ -381,17 +369,17 @@ function ScaleInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: num
     <div className="space-y-5">
       {slide.options.map((statement, i) => (
         <fieldset key={i}>
-          <legend className="mb-2 font-semibold">{statement}</legend>
+          <legend className="mb-2 font-medium">{statement}</legend>
           <div className="flex gap-1">
             {Array.from({ length: max }, (_, k) => k + 1).map((n) => (
               <button key={n} type="button" onClick={() => setRatings((r) => r.map((x, j) => (j === i ? n : x)))}
                 aria-pressed={ratings[i] === n} aria-label={`${statement}: ${n}`}
-                className={`h-11 flex-1 rounded-lg text-sm font-bold transition ${ratings[i] === n ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
+                className={`num h-11 flex-1 rounded-lg text-sm font-semibold transition ${ratings[i] === n ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-white text-zinc-700 ring-1 ring-zinc-200 dark:bg-zinc-900 dark:text-zinc-200 dark:ring-zinc-800'}`}>
                 {n}
               </button>
             ))}
           </div>
-          <div className="mt-1 flex justify-between text-xs text-slate-500"><span>{slide.scaleLabels?.[0]}</span><span>{slide.scaleLabels?.[1]}</span></div>
+          <div className="mt-1 flex justify-between text-xs text-zinc-500"><span>{slide.scaleLabels?.[0]}</span><span>{slide.scaleLabels?.[1]}</span></div>
         </fieldset>
       ))}
       <button className="btn-primary w-full py-4 text-base" disabled={!done} onClick={() => onSubmit(ratings as number[])}>Submit</button>
@@ -405,13 +393,13 @@ function RankInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: numb
   const done = order.length === slide.options.length;
   return (
     <div className="space-y-3">
-      <p className="text-sm text-slate-500">Tap the items in order, favourite first. Tap again to undo.</p>
+      <p className="text-sm text-zinc-500">Tap the items in order, favourite first. Tap again to undo.</p>
       {slide.options.map((o, i) => {
         const pos = order.indexOf(i);
         return (
           <button key={i} onClick={() => tap(i)}
-            className={`flex min-h-14 w-full items-center gap-3 rounded-2xl border-2 px-4 text-left font-semibold transition ${pos >= 0 ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'border-slate-200 dark:border-slate-700'}`}>
-            <span className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${pos >= 0 ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-400 dark:bg-slate-800'}`}>
+            className={`flex min-h-14 w-full items-center gap-3 rounded-xl border px-3.5 text-left font-medium transition ${pos >= 0 ? 'border-zinc-900 bg-zinc-50 dark:border-white dark:bg-zinc-900' : 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900'}`}>
+            <span className={`num grid h-8 w-8 shrink-0 place-items-center rounded-lg text-sm font-semibold ${pos >= 0 ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800'}`}>
               {pos >= 0 ? pos + 1 : '–'}
             </span>
             {o}
@@ -430,7 +418,7 @@ function TypeInput({ onSubmit }: { onSubmit: (v: string) => void }) {
   const [text, setText] = useState('');
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (text.trim()) onSubmit(text.trim()); }}>
-      <input className="input py-4 text-center text-xl font-semibold" maxLength={60} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false}
+      <input className="input py-4 text-center text-xl font-medium" maxLength={60} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false}
         placeholder="Your answer" aria-label="Your answer" value={text} onChange={(e) => setText(e.target.value)} />
       <button className="btn-primary w-full py-4 text-base" disabled={!text.trim()}>Submit</button>
     </form>
@@ -439,30 +427,88 @@ function TypeInput({ onSubmit }: { onSubmit: (v: string) => void }) {
 
 function Shell({ children, nickname, score, rank, offline }: { children: React.ReactNode; nickname?: string; score?: number; rank?: number | null; offline?: boolean }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-white px-4 dark:bg-slate-950">
-      <header className="-mx-4 flex items-center justify-between border-b border-slate-100 px-4 py-3 dark:border-slate-800">
-        <Logo className="text-base" />
+    <div className="flex min-h-dvh flex-col bg-canvas px-4 dark:bg-canvas-dark">
+      <header className="-mx-4 flex items-center justify-between border-b border-zinc-200/70 bg-white px-4 py-3 dark:border-zinc-800 dark:bg-zinc-950">
+        <Logo className="text-[15px]" mark={24} />
         {nickname && (
-          <span className="text-sm font-semibold">
+          <span className="flex items-center gap-2 text-sm font-medium">
             {nickname}
-            {rank != null && score != null && <span className="ml-2 text-slate-500 tabular-nums">{score.toLocaleString()} pts</span>}
+            {rank != null && score != null && <span className="num rounded-md bg-zinc-100 px-1.5 py-0.5 text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">{score.toLocaleString()}</span>}
           </span>
         )}
       </header>
       {offline && <div className="-mx-4 bg-amber-100 px-4 py-1.5 text-center text-sm font-medium text-amber-800">Reconnecting…</div>}
       {/* Bottom padding keeps answer buttons clear of the hosting badge in the bottom-right corner. */}
-      <main className="flex flex-1 flex-col pb-20">{children}</main>
+      <main className="mx-auto flex w-full max-w-md flex-1 flex-col pb-20">{children}</main>
     </div>
   );
 }
 
-function Center({ emoji, title, text, extra }: { emoji: string; title: string; text?: string; extra?: React.ReactNode }) {
+const TONES = {
+  neutral: 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300',
+  good: 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400',
+  bad: 'bg-rose-50 text-rose-600 dark:bg-rose-950 dark:text-rose-400',
+  gold: 'bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-400',
+};
+
+function Center({ icon: Icon, title, text, extra, tone = 'neutral', spin }: { icon: LucideIcon; title: string; text?: string; extra?: React.ReactNode; tone?: keyof typeof TONES; spin?: boolean }) {
   return (
     <div className="animate-pop flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
-      <span className="text-6xl">{emoji}</span>
-      <h2 className="text-2xl font-bold">{title}</h2>
-      {text && <p className="max-w-xs text-slate-500">{text}</p>}
+      <span className={`mb-2 grid h-16 w-16 place-items-center rounded-2xl ${TONES[tone]}`}>
+        <Icon className={`h-7 w-7 ${spin ? 'animate-spin' : ''}`} strokeWidth={1.75} />
+      </span>
+      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      {text && <p className="max-w-xs text-zinc-500">{text}</p>}
       {extra}
+    </div>
+  );
+}
+
+/** After a quiz question: right/wrong, points counting up, answer time and current position. */
+function ResultCard({ result, slide, answered, me }: { result: NonNullable<PlayerView['result']>; slide: PublicSlide; answered: boolean; me: PlayerView['me'] }) {
+  const { correct, points, ms, correctIndex, accepted } = result;
+  const shown = useCountUp(0, points, correct, 900, 250);
+  return (
+    <div className="animate-pop flex flex-1 flex-col items-center justify-center gap-3 px-4 text-center">
+      <span className={`mb-2 grid h-20 w-20 place-items-center rounded-full ${correct ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'}`}>
+        {correct ? <Check className="h-10 w-10" strokeWidth={2.5} /> : <X className="h-10 w-10" strokeWidth={2.5} />}
+      </span>
+      <h2 className="text-3xl font-semibold tracking-tight">{correct ? 'Correct' : answered ? 'Not quite' : 'Time’s up'}</h2>
+      {correct ? (
+        <>
+          <p className="num text-5xl font-semibold text-emerald-600 dark:text-emerald-400">+{shown}</p>
+          {ms != null && <p className="num flex items-center gap-1 text-sm text-zinc-500"><Zap className="h-4 w-4" />answered in {seconds(ms)}</p>}
+        </>
+      ) : (
+        <p className="text-zinc-500">
+          Answer: <span className="font-medium text-zinc-900 dark:text-white">{accepted ? accepted.join(' / ') : `${letter(correctIndex ?? 0)} · ${slide.options[correctIndex ?? 0]}`}</span>
+        </p>
+      )}
+      {me.rank && (
+        <p className="num mt-4 rounded-lg border border-zinc-200 bg-white px-3 py-1.5 text-sm font-medium dark:border-zinc-800 dark:bg-zinc-900">
+          #{me.rank} · {me.score.toLocaleString()} points
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Leaderboard phase on the phone: position, movement and this round's points being added. */
+function RankCard({ me }: { me: PlayerView['me'] }) {
+  const total = useCountUp(me.score - me.gained, me.score, true, 1000, 300);
+  const moved = me.prevRank != null && me.rank != null ? me.prevRank - me.rank : 0;
+  return (
+    <div className="animate-pop flex flex-1 flex-col items-center justify-center gap-2 px-4 text-center">
+      <p className="eyebrow">Your position</p>
+      <p className="num text-7xl font-semibold tracking-tight">{me.rank ? `#${me.rank}` : '–'}</p>
+      {moved !== 0 && (
+        <p className={`num flex items-center gap-1 font-medium ${moved > 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
+          {moved > 0 ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
+          {Math.abs(moved)} place{Math.abs(moved) === 1 ? '' : 's'}
+        </p>
+      )}
+      <p className="num mt-4 text-2xl font-semibold">{total.toLocaleString()} <span className="text-base font-normal text-zinc-500">points</span></p>
+      {me.gained > 0 && <p className="num text-sm text-emerald-600">+{me.gained} this question</p>}
     </div>
   );
 }

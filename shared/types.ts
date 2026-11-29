@@ -34,6 +34,8 @@ export interface Slide {
   imageUrl?: string;
   /** Result chart for choice slides. */
   chart?: ChartStyle;
+  /** Quiz slides: faster correct answers earn more points (default on). Off = 1000 for every correct answer. */
+  speedBonus?: boolean;
   /** Seconds before voting closes automatically. 0 = no timer. */
   timer: number;
 }
@@ -58,6 +60,9 @@ export interface PresentationSummary {
   slideCount: number;
   updatedAt: string;
   sessionCount: number;
+  /** For the dashboard thumbnail. */
+  firstSlide: { type: SlideType; question: string } | null;
+  types: SlideType[];
 }
 
 export const SLIDE_LABELS: Record<SlideType, string> = {
@@ -129,7 +134,8 @@ export type Phase =
   | 'open' // accepting answers
   | 'closed' // voting closed, results hidden
   | 'revealed' // results shown
-  | 'leaderboard' // top 5 after a quiz question
+  | 'correct' // who got the quiz question right, fastest first
+  | 'leaderboard' // top 10 after a quiz question, with this round's points
   | 'podium' // final top 3
   | 'ended';
 
@@ -151,6 +157,17 @@ export interface RankEntry {
   nickname: string;
   score: number;
   rank: number;
+  /** Leaderboard after a question: points from that question and the position before it. */
+  gained?: number;
+  prevRank?: number;
+}
+
+/** Correct answers to the current quiz question, fastest first. */
+export interface RoundSummary {
+  correct: { id: string; nickname: string; ms: number; points: number }[];
+  wrong: number;
+  missed: number;
+  speedBonus: boolean;
 }
 
 export const REACTIONS = ['👍', '❤️', '😂', '😮'] as const;
@@ -184,6 +201,7 @@ export interface HostView {
   /** Aggregated answers. Only present once revealed. */
   result: SlideResult | null;
   leaderboard: RankEntry[] | null;
+  round: RoundSummary | null;
   hasQuiz: boolean;
   /** Students who pressed "I'm confused" on the current slide. */
   confused: number;
@@ -202,8 +220,8 @@ export interface PlayerView {
   /** This student's answer on the current slide, if any. */
   myAnswer: AnswerValue | null;
   /** Filled in after reveal on quiz slides. */
-  result: { correct: boolean; points: number; correctIndex?: number; accepted?: string[] } | null;
-  me: { nickname: string; score: number; rank: number | null };
+  result: { correct: boolean; points: number; ms: number | null; correctIndex?: number; accepted?: string[] } | null;
+  me: { nickname: string; score: number; rank: number | null; prevRank: number | null; gained: number };
   podium: RankEntry[] | null;
   confused: boolean;
   qa: QaQuestion[];

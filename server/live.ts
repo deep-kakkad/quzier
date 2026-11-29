@@ -369,11 +369,14 @@ export class LiveManager {
       case 'reveal':
         if (s.phase === 'open' || s.phase === 'closed') this.reveal(s);
         break;
+      case 'correct':
+        if ((s.phase === 'revealed' || s.phase === 'leaderboard') && isQuiz(s.slides[s.index]?.type)) s.phase = 'correct';
+        break;
       case 'leaderboard':
-        if (s.phase === 'revealed' && isQuiz(s.slides[s.index]?.type)) s.phase = 'leaderboard';
+        if ((s.phase === 'revealed' || s.phase === 'correct') && isQuiz(s.slides[s.index]?.type)) s.phase = 'leaderboard';
         break;
       case 'results':
-        if (s.phase === 'leaderboard') s.phase = 'revealed';
+        if (s.phase === 'leaderboard' || s.phase === 'correct') s.phase = 'revealed';
         break;
       case 'end':
         await this.end(s);
@@ -479,7 +482,7 @@ export class LiveManager {
     if (map.has(p.id)) return 'You already answered.';
     const ms = Date.now() - s.slideStartedAt;
     const correct = isCorrect(slide, value);
-    const a: Answer = { value, correct, ms, points: scorePoints(correct, ms, slide.timer) };
+    const a: Answer = { value, correct, ms, points: scorePoints(correct, ms, slide.timer, slide.speedBonus !== false) };
     map.set(p.id, a);
     this.db
       .query(
@@ -512,7 +515,7 @@ export class LiveManager {
   hostView(s: Live): HostView {
     const slide = s.index >= 0 && s.phase !== 'podium' && s.phase !== 'ended' ? s.slides[s.index] : null;
     const answers = slide ? this.answersFor(s, slide.id) : new Map<string, Answer>();
-    const showResult = slide && isInteractive(slide.type) && (s.phase === 'revealed' || s.phase === 'leaderboard');
+    const showResult = slide && isInteractive(slide.type) && this.isRevealed(s);
     const result = showResult
       ? aggregate(slide, [...answers.values()].map((a) => a.value), s.hiddenText.get(slide.id) ?? [])
       : null;
@@ -533,7 +536,9 @@ export class LiveManager {
         .map((p) => ({ id: p.id, nickname: p.nickname, connected: p.sockets.size > 0, score: p.score })),
       answered: answers.size,
       result,
-      leaderboard: s.phase === 'leaderboard' || s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 5) : null,
+      leaderboard:
+        s.phase === 'leaderboard' ? this.roundRanking(s).slice(0, 10) : s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 5) : null,
+      round: slide && isQuiz(slide.type) && this.isRevealed(s) ? this.roundSummary(s, slide) : null,
       hasQuiz: this.hasQuiz(s),
       confused: [...s.confused].filter((pid) => s.participants.get(pid)?.kicked === false).length,
       qa: this.qaList(s).map((q) => ({
@@ -548,6 +553,42 @@ export class LiveManager {
     };
   }
 
+  private isRevealed(s: Live) {
+    return s.phase === 'revealed' || s.phase === 'correct' || s.phase === 'leaderboard';
+  }
+
+  /** Points each participant earned on the current slide (only once it has been scored). */
+  private gainedNow(s: Live): Map<string, number> {
+    const slide = s.slides[s.index];
+    const out = new Map<string, number>();
+    if (!slide || !isQuiz(slide.type) || !s.scored.has(slide.id)) return out;
+    for (const [pid, a] of this.answersFor(s, slide.id)) if (a.points) out.set(pid, a.points);
+    return out;
+  }
+
+  /** Current ranking plus this question's points and each person's position before it. */
+  private roundRanking(s: Live) {
+    const gained = this.gainedNow(s);
+    const people = [...s.participants.values()].filter((p) => !p.kicked);
+    const before = new Map(rank(people.map((p) => ({ id: p.id, nickname: p.nickname, score: p.score - (gained.get(p.id) ?? 0) }))).map((r) => [r.id, r.rank]));
+    return rank(people.map(({ id, nickname, score }) => ({ id, nickname, score }))).map((r) => ({
+      ...r,
+      gained: gained.get(r.id) ?? 0,
+      prevRank: before.get(r.id) ?? r.rank,
+    }));
+  }
+
+  private roundSummary(s: Live, slide: Slide) {
+    const answers = this.answersFor(s, slide.id);
+    const correct = [...answers.entries()]
+      .filter(([pid, a]) => a.correct && s.participants.get(pid)?.kicked === false)
+      .map(([pid, a]) => ({ id: pid, nickname: s.participants.get(pid)!.nickname, ms: a.ms, points: a.points }))
+      .sort((a, b) => a.ms - b.ms);
+    const active = [...s.participants.values()].filter((p) => !p.kicked);
+    const answered = active.filter((p) => answers.has(p.id)).length;
+    return { correct, wrong: answered - correct.length, missed: active.length - answered, speedBonus: slide.speedBonus !== false };
+  }
+
   /** Q&A sorted for display: unanswered first, then most votes, then oldest. */
   private qaList(s: Live) {
     return [...s.qa.values()].sort(
@@ -558,7 +599,7 @@ export class LiveManager {
   playerView(s: Live, p: Participant): PlayerView {
     const slide = s.index >= 0 && s.phase !== 'podium' && s.phase !== 'ended' ? s.slides[s.index] : null;
     const mine = slide ? this.answersFor(s, slide.id).get(p.id) : undefined;
-    const revealed = s.phase === 'revealed' || s.phase === 'leaderboard';
+    const revealed = this.isRevealed(s);
     const ranked = this.ranked(s);
     const myRank = ranked.find((r) => r.id === p.id)?.rank ?? null;
     return {
@@ -584,10 +625,16 @@ export class LiveManager {
       result:
         slide && revealed && isQuiz(slide.type)
           ? slide.type === 'type'
-            ? { correct: !!mine?.correct, points: mine?.points ?? 0, accepted: (slide.accepted ?? []).filter(Boolean) }
-            : { correct: !!mine?.correct, points: mine?.points ?? 0, correctIndex: slide.correct ?? -1 }
+            ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, accepted: (slide.accepted ?? []).filter(Boolean) }
+            : { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, correctIndex: slide.correct ?? -1 }
           : null,
-      me: { nickname: p.nickname, score: p.score, rank: this.hasQuiz(s) ? myRank : null },
+      me: {
+        nickname: p.nickname,
+        score: p.score,
+        rank: this.hasQuiz(s) ? myRank : null,
+        prevRank: revealed && slide && isQuiz(slide.type) ? (this.roundRanking(s).find((r) => r.id === p.id)?.prevRank ?? null) : null,
+        gained: revealed ? (this.gainedNow(s).get(p.id) ?? 0) : 0,
+      },
       podium: s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 3) : null,
       confused: s.confused.has(p.id),
       qa: this.qaList(s)
