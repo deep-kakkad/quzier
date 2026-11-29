@@ -8,7 +8,9 @@ import { isProfane } from './profanity.ts';
 import { rank, scorePoints } from './scoring.ts';
 import { aggregate, isCorrect, validateAnswer } from '../shared/answers.ts';
 import {
+  AVATAR_COUNT,
   DEFAULT_THEME,
+  JOIN_CODE_HOURS,
   REACTIONS,
   THEME_IDS,
   isInteractive,
@@ -23,6 +25,8 @@ import {
   type Slide,
   type ThemeId,
   type EndSummary,
+  type JoinStatus,
+  type ShareInfo,
 } from '../shared/types.ts';
 
 const themeId = (t: unknown): ThemeId => {
@@ -33,6 +37,7 @@ const themeId = (t: unknown): ThemeId => {
 interface Participant {
   id: string;
   nickname: string;
+  avatar: number;
   token: string;
   score: number;
   kicked: boolean;
@@ -123,7 +128,7 @@ export class LiveManager {
     );
     const p = rows[0];
     if (!p) return null;
-    const code = await this.freeCode();
+    const { code } = await this.ensureJoinCode(presentationId);
     const sessionId = id();
     await this.db.query(
       `INSERT INTO sessions (id, presentation_id, title, join_code, slides, state, theme)
@@ -136,22 +141,53 @@ export class LiveManager {
   private async freeCode(): Promise<string> {
     for (let i = 0; i < 50; i++) {
       const code = String(crypto.randomInt(100000, 1000000));
-      const taken = await this.db.query('SELECT 1 FROM sessions WHERE join_code = $1 AND ended_at IS NULL', [code]);
+      const taken = await this.db.query('SELECT 1 FROM presentations WHERE join_code = $1 AND join_expires_at > now()', [code]);
       if (taken.length === 0) return code;
     }
     throw new Error('Could not find a free join code');
   }
 
-  /** Finds the active session for a join code (sessions expire after 24 h). */
-  async findByCode(code: string): Promise<string | null> {
+  /**
+   * A deck keeps one join code (so the link and QR stay the same between lessons). The code
+   * is valid for JOIN_CODE_HOURS after each use, or longer when the teacher extends it.
+   */
+  async ensureJoinCode(presentationId: string, extendDays?: number): Promise<ShareInfo> {
+    const rows = await this.db.query<{ join_code: string | null; join_expires_at: Date | string | null }>(
+      'SELECT join_code, join_expires_at FROM presentations WHERE id = $1',
+      [presentationId],
+    );
+    const row = rows[0];
+    if (!row) throw new Error('Presentation not found');
+    const now = Date.now();
+    const current = row.join_expires_at ? new Date(row.join_expires_at).getTime() : 0;
+    let code = row.join_code;
+    if (!code || current <= now) code = await this.freeCode();
+    const floor = now + JOIN_CODE_HOURS * 3600_000;
+    const target = extendDays ? now + extendDays * 86400_000 : Math.max(current, floor);
+    const expires = new Date(target);
+    await this.db.query('UPDATE presentations SET join_code = $2, join_expires_at = $3 WHERE id = $1', [presentationId, code, expires]);
+    return { code, expiresAt: expires.toISOString() };
+  }
+
+  /** What a join code points at right now: a live session, a deck that hasn't started, or nothing. */
+  async lookupCode(code: string): Promise<{ status: JoinStatus; sessionId: string | null } | null> {
     if (!/^\d{6}$/.test(code)) return null;
-    const rows = await this.db.query<{ id: string }>(
-      `SELECT id FROM sessions WHERE join_code = $1 AND ended_at IS NULL
-         AND started_at > now() - interval '24 hours'
-       ORDER BY started_at DESC LIMIT 1`,
+    const decks = await this.db.query<{ id: string; title: string }>(
+      'SELECT id, title FROM presentations WHERE join_code = $1 AND join_expires_at > now()',
       [code],
     );
-    return rows[0]?.id ?? null;
+    const deck = decks[0];
+    if (!deck) return null;
+    const live = await this.db.query<{ id: string }>(
+      'SELECT id FROM sessions WHERE presentation_id = $1 AND ended_at IS NULL ORDER BY started_at DESC LIMIT 1',
+      [deck.id],
+    );
+    if (live[0]) return { status: { live: true }, sessionId: live[0].id };
+    return { status: { live: false, waiting: true, title: deck.title }, sessionId: null };
+  }
+
+  async findByCode(code: string): Promise<string | null> {
+    return (await this.lookupCode(code))?.sessionId ?? null;
   }
 
   private async get(sessionId: string): Promise<Live | null> {
@@ -201,8 +237,8 @@ export class LiveManager {
       lastReaction: new Map(),
       lastQuestion: new Map(),
     };
-    const people = await this.db.query<{ id: string; nickname: string; token: string; score: number; kicked: boolean }>(
-      'SELECT id, nickname, token, score, kicked FROM participants WHERE session_id = $1',
+    const people = await this.db.query<{ id: string; nickname: string; avatar: number; token: string; score: number; kicked: boolean }>(
+      'SELECT id, nickname, avatar, token, score, kicked FROM participants WHERE session_id = $1',
       [sessionId],
     );
     for (const p of people) s.participants.set(p.id, { ...p, sockets: new Set() });
@@ -393,6 +429,17 @@ export class LiveManager {
       case 'end':
         await this.end(s);
         break;
+      case 'resetName': {
+        // Replace an unsuitable nickname with a neutral one; the student keeps their place and score.
+        const p = payload.participantId ? s.participants.get(payload.participantId) : undefined;
+        if (!p) return;
+        const taken = new Set([...s.participants.values()].map((x) => x.nickname.toLowerCase()));
+        let n = 1;
+        while (taken.has(`student ${n}`)) n++;
+        p.nickname = `Student ${n}`;
+        await this.db.query('UPDATE participants SET nickname = $2 WHERE id = $1', [p.id, p.nickname]);
+        break;
+      }
       case 'kick': {
         const p = payload.participantId ? s.participants.get(payload.participantId) : undefined;
         if (!p) return;
@@ -452,7 +499,7 @@ export class LiveManager {
       if (p) {
         if (p.kicked) return { ok: false, error: 'You were removed from this session.' };
         this.attachPlayer(s, socket, p);
-        return { ok: true, participantId: p.id, token: p.token, nickname: p.nickname };
+        return { ok: true, participantId: p.id, token: p.token, nickname: p.nickname, avatar: p.avatar };
       }
     }
     const nickname = typeof nicknameRaw === 'string' ? nicknameRaw.replace(/\s+/g, ' ').trim() : '';
@@ -462,16 +509,17 @@ export class LiveManager {
     if ([...s.participants.values()].some((x) => x.nickname.toLowerCase() === lower))
       return { ok: false, error: 'That nickname is taken. Try another.' };
     if (s.participants.size >= MAX_PARTICIPANTS) return { ok: false, error: 'This session is full.' };
-    const p: Participant = { id: id(), nickname, token: token(), score: 0, kicked: false, sockets: new Set() };
+    const p: Participant = { id: id(), nickname, avatar: crypto.randomInt(0, AVATAR_COUNT), token: token(), score: 0, kicked: false, sockets: new Set() };
     s.participants.set(p.id, p);
-    await this.db.query('INSERT INTO participants (id, session_id, nickname, token) VALUES ($1, $2, $3, $4)', [
+    await this.db.query('INSERT INTO participants (id, session_id, nickname, avatar, token) VALUES ($1, $2, $3, $4, $5)', [
       p.id,
       s.id,
       p.nickname,
+      p.avatar,
       p.token,
     ]);
     this.attachPlayer(s, socket, p);
-    return { ok: true, participantId: p.id, token: p.token, nickname: p.nickname };
+    return { ok: true, participantId: p.id, token: p.token, nickname: p.nickname, avatar: p.avatar };
   }
 
   private attachPlayer(s: Live, socket: Socket, p: Participant) {
@@ -521,7 +569,7 @@ export class LiveManager {
   // ---------- Views ----------
 
   private ranked(s: Live) {
-    return rank([...s.participants.values()].filter((p) => !p.kicked).map(({ id, nickname, score }) => ({ id, nickname, score })));
+    return rank([...s.participants.values()].filter((p) => !p.kicked).map(({ id, nickname, avatar, score }) => ({ id, nickname, avatar, score })));
   }
 
   hostView(s: Live): HostView {
@@ -546,7 +594,7 @@ export class LiveManager {
       timerEndsAt: s.phase === 'open' ? s.timerEndsAt : null,
       participants: [...s.participants.values()]
         .filter((p) => !p.kicked)
-        .map((p) => ({ id: p.id, nickname: p.nickname, connected: p.sockets.size > 0, score: p.score })),
+        .map((p) => ({ id: p.id, nickname: p.nickname, avatar: p.avatar, connected: p.sockets.size > 0, score: p.score })),
       answered: answers.size,
       result,
       leaderboard:
@@ -612,7 +660,7 @@ export class LiveManager {
     const gained = this.gainedNow(s);
     const people = [...s.participants.values()].filter((p) => !p.kicked);
     const before = new Map(rank(people.map((p) => ({ id: p.id, nickname: p.nickname, score: p.score - (gained.get(p.id) ?? 0) }))).map((r) => [r.id, r.rank]));
-    return rank(people.map(({ id, nickname, score }) => ({ id, nickname, score }))).map((r) => ({
+    return rank(people.map(({ id, nickname, avatar, score }) => ({ id, nickname, avatar, score }))).map((r) => ({
       ...r,
       gained: gained.get(r.id) ?? 0,
       prevRank: before.get(r.id) ?? r.rank,
@@ -623,7 +671,7 @@ export class LiveManager {
     const answers = this.answersFor(s, slide.id);
     const correct = [...answers.entries()]
       .filter(([pid, a]) => a.correct && s.participants.get(pid)?.kicked === false)
-      .map(([pid, a]) => ({ id: pid, nickname: s.participants.get(pid)!.nickname, ms: a.ms, points: a.points }))
+      .map(([pid, a]) => ({ id: pid, nickname: s.participants.get(pid)!.nickname, avatar: s.participants.get(pid)!.avatar, ms: a.ms, points: a.points }))
       .sort((a, b) => a.ms - b.ms);
     const active = [...s.participants.values()].filter((p) => !p.kicked);
     const answered = active.filter((p) => answers.has(p.id)).length;
@@ -672,6 +720,7 @@ export class LiveManager {
           : null,
       me: {
         nickname: p.nickname,
+        avatar: p.avatar,
         score: p.score,
         rank: this.hasQuiz(s) ? myRank : null,
         prevRank: revealed && slide && isQuiz(slide.type) ? (this.roundRanking(s).find((r) => r.id === p.id)?.prevRank ?? null) : null,

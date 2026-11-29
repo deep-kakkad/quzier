@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plus, Trash2, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plus, Share2, Trash2, X, Zap } from 'lucide-react';
 import { api } from '../lib/api';
 import { optionColor, letter } from '../lib/colors';
 import { SLIDE_ICONS } from '../lib/slideIcons';
-import { Field, Segmented, Switch, useDialog } from '../components/ui';
+import { Field, Segmented, useDialog } from '../components/ui';
 import ThemePicker from '../components/ThemePicker';
+import SharePanel from '../components/SharePanel';
+import { Menu } from '../components/ui';
 import {
   MAX_IMAGE_CHARS,
   SLIDE_LABELS,
@@ -229,6 +231,9 @@ export default function Editor() {
           {status === 'saved' ? 'Saved' : status === 'error' ? 'Not saved' : 'Saving…'}
         </span>
         <ThemePicker value={deck.theme} onChange={(theme) => update((p) => ({ ...p, theme }))} />
+        <Menu button={<button className="btn-ghost" aria-haspopup="dialog"><Share2 className="h-4 w-4" /> <span className="hidden sm:inline">Share</span></button>}>
+          <div onClick={(e) => e.stopPropagation()}><SharePanel presentationId={deck.id} /></div>
+        </Menu>
         <button className="btn-primary ml-1" onClick={present} disabled={starting || slides.length === 0}>
           <Play className="h-3.5 w-3.5 fill-current" /> Present
         </button>
@@ -439,15 +444,20 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
               options={[{ value: 0, label: 'Off' }, { value: 10, label: '10 s' }, { value: 20, label: '20 s' }, { value: 30, label: '30 s' }, { value: 60, label: '60 s' }]} />
           </Field>
           {isQuiz(slide.type) && (
-            <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
-              <div>
-                <p className="flex items-center gap-1.5 text-[14px] font-medium"><Zap className="h-3.5 w-3.5" /> More points for fast answers</p>
-                <p className="mt-1 text-[12px] leading-snug text-ink-2">
-                  {slide.speedBonus !== false ? '1000 points for an instant answer, down to 500 at the end of the timer.' : 'Every correct answer gets 1000 points.'}
-                </p>
-              </div>
-              <Switch label="More points for fast answers" checked={slide.speedBonus !== false} onChange={(speedBonus) => setSlide({ speedBonus })} />
-            </div>
+            <Field
+              label="Score allocation"
+              hint={slide.speedBonus !== false ? '1000 points for an instant correct answer, down to 500 at the end of the timer.' : 'Every correct answer gets 1000 points, however fast.'}
+            >
+              <Segmented
+                label="Score allocation"
+                value={slide.speedBonus !== false ? 'time' : 'fixed'}
+                onChange={(v) => setSlide({ speedBonus: v === 'time' })}
+                options={[
+                  { value: 'time', label: <span className="inline-flex items-center gap-1"><Zap className="h-3.5 w-3.5" /> Time-based</span> },
+                  { value: 'fixed', label: 'Fixed points' },
+                ]}
+              />
+            </Field>
           )}
         </Section>
       )}

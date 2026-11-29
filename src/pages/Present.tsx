@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleHelp, Crown, EyeOff, Lock, MessageSquare, Minus, Power, Trophy, Users, X, Zap,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleHelp, Crown, EyeOff, Lock, MessageSquare, Minus, Power, RotateCcw, Trophy, Users, X, Zap,
 } from 'lucide-react';
 import { connectSocket } from '../lib/socket';
 import { api } from '../lib/api';
@@ -11,6 +11,7 @@ import QR from '../components/QR';
 import TimerRing from '../components/TimerRing';
 import Logo from '../components/Logo';
 import { LiveDot, useDialog } from '../components/ui';
+import { Avatar } from '../lib/avatars';
 import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { SLIDE_ICONS } from '../lib/slideIcons';
@@ -133,7 +134,7 @@ export default function Present() {
       )}
 
       <div className="relative min-h-0 flex-1 overflow-y-auto">
-        {view.phase === 'lobby' && <Lobby view={view} joinUrl={joinUrl} joinHost={joinHost} onKick={(id) => act('kick', { participantId: id })} />}
+        {view.phase === 'lobby' && <Lobby view={view} joinUrl={joinUrl} joinHost={joinHost} onKick={(id) => act('kick', { participantId: id })} onReset={(id) => act('resetName', { participantId: id })} />}
         {onSlide && <SlideStage view={view} act={act} />}
         {view.phase === 'correct' && view.round && view.slide && <CorrectBoard round={view.round} slide={view.slide} />}
         {view.phase === 'leaderboard' && view.leaderboard && <Leaderboard entries={view.leaderboard} />}
@@ -215,7 +216,7 @@ function Big({ value }: { value: string }) {
   return <p className="num text-[64px] font-semibold leading-none tracking-[-0.03em]">{Number.isFinite(n) ? value.replace(String(n), String(shown)) : value}</p>;
 }
 
-function Lobby({ view, joinUrl, joinHost, onKick }: { view: HostView; joinUrl: string; joinHost: string; onKick: (id: string) => void }) {
+function Lobby({ view, joinUrl, joinHost, onKick, onReset }: { view: HostView; joinUrl: string; joinHost: string; onKick: (id: string) => void; onReset: (id: string) => void }) {
   return (
     <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center px-8 py-12 lg:px-12">
       <div className="flex flex-col items-center gap-12 lg:flex-row lg:items-center lg:justify-between">
@@ -241,15 +242,17 @@ function Lobby({ view, joinUrl, joinHost, onKick }: { view: HostView; joinUrl: s
         </p>
         <div className="flex flex-wrap gap-2">
           {view.participants.map((p) => (
-            <span key={p.id} className={`animate-pop group inline-flex h-11 items-center gap-1 rounded-xl px-4 text-[18px] font-medium ${p.connected ? 'bg-surface shadow-card' : 'bg-surface-2 text-ink-3'}`}>
+            <span key={p.id} className={`animate-pop group inline-flex h-11 items-center gap-2 rounded-xl pl-2 pr-4 text-[18px] font-medium ${p.connected ? 'bg-surface shadow-card' : 'bg-surface-2 text-ink-3'}`}>
+              <Avatar id={p.avatar} size={28} />
               {p.nickname}
-              <button
-                onClick={() => onKick(p.id)}
-                className="-mr-1.5 ml-1 hidden rounded-md p-1 text-ink-3 hover:bg-bad-soft hover:text-bad group-hover:block"
-                aria-label={`Remove ${p.nickname}`}
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <span className="-mr-2.5 ml-0.5 hidden items-center group-hover:flex">
+                <button onClick={() => onReset(p.id)} className="rounded-md p-1 text-ink-3 hover:bg-surface-2 hover:text-ink" aria-label={`Reset the name of ${p.nickname}`} title="Replace with a neutral name">
+                  <RotateCcw className="h-4 w-4" />
+                </button>
+                <button onClick={() => onKick(p.id)} className="rounded-md p-1 text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label={`Remove ${p.nickname}`} title="Remove from session">
+                  <X className="h-4 w-4" />
+                </button>
+              </span>
             </span>
           ))}
         </div>
@@ -389,8 +392,8 @@ function CorrectRow({ pos, entry, delay, speedBonus }: { pos: number; entry: Rou
       <span className="num w-8 text-right text-[22px] text-ink-3">{pos}</span>
       <div className="relative h-[60px] flex-1 overflow-hidden rounded-2xl bg-surface shadow-card">
         <div className="absolute inset-y-0 left-0 bg-good-soft transition-[width] duration-[900ms] ease-[var(--ease-out-quint)]" style={{ width: go ? `${(entry.points / 1000) * 100}%` : '0%' }} />
-        <div className="relative flex h-full items-center justify-between px-6 text-[26px]">
-          <span className="font-medium">{entry.nickname}</span>
+        <div className="relative flex h-full items-center justify-between px-5 text-[26px]">
+          <span className="flex items-center gap-3 font-medium"><Avatar id={entry.avatar} size={34} />{entry.nickname}</span>
           <span className="flex items-center gap-6">
             {speedBonus && <span className="num flex items-center gap-1.5 text-lg text-ink-2"><Zap className="h-4 w-4" />{seconds(entry.ms)}</span>}
             <span className="num w-24 text-right font-semibold text-good">+{points}</span>
@@ -445,10 +448,11 @@ function LeaderRow({ entry, max, top, live }: { entry: RankEntry; max: number; t
       </span>
       <div className="relative h-full flex-1 overflow-hidden rounded-2xl bg-surface shadow-card">
         <div className="absolute inset-y-0 left-0 bg-surface-2 transition-[width] duration-1000 ease-[var(--ease-out-quint)]" style={{ width: `${(100 * score) / max}%` }} />
-        <div className="relative flex h-full items-center justify-between px-6 text-[26px]">
-          <span className="flex items-center gap-2.5 font-medium">
-            {live && entry.rank === 1 && <Crown className="h-5 w-5 text-warn" />}
+        <div className="relative flex h-full items-center justify-between px-5 text-[26px]">
+          <span className="flex items-center gap-3 font-medium">
+            <Avatar id={entry.avatar} size={34} />
             {entry.nickname}
+            {live && entry.rank === 1 && <Crown className="h-5 w-5 text-warn" />}
           </span>
           <span className="flex items-center gap-4">
             {gained > 0 && (
@@ -479,6 +483,7 @@ function Podium({ entries }: { entries: RankEntry[] }) {
           e ? (
             <div key={e.id} className="flex w-40 flex-col items-center lg:w-60" style={{ animation: `pop .4s ${delays[i]}s both` }}>
               {i === 1 && <Crown className="mb-3 h-8 w-8 text-warn" />}
+              <Avatar id={e.avatar} size={i === 1 ? 64 : 52} className="mb-3 ring-4 ring-surface" />
               <span className="max-w-full truncate text-[26px] font-semibold lg:text-[30px]">{e.nickname}</span>
               <span className="num mb-5 text-lg text-ink-2">{e.score.toLocaleString()}</span>
               <div

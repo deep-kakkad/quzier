@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Copy, Folder as FolderIcon, FolderInput, LayoutGrid, LogOut, MoreHorizontal, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, Folder as FolderIcon, FolderInput, LayoutGrid, Link2, LogOut, MoreHorizontal, Pencil, Play, Plus, Trash2 } from 'lucide-react';
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/hooks';
 import Logo from '../components/Logo';
 import { EmptyState, LiveDot, Menu, menuItem, useDialog } from '../components/ui';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { themeMeta } from '../lib/themes';
-import { SLIDE_LABELS, newSlide, type Folder, type PresentationSummary, type SessionSummary, type Slide } from '../../shared/types';
+import { SLIDE_LABELS, newSlide, type Folder, type PresentationSummary, type SessionSummary, type ShareInfo, type Slide } from '../../shared/types';
 
 const uid = () => crypto.randomUUID();
 const FOLDER_KEY = 'classpulse:folder';
@@ -80,6 +80,16 @@ export default function Dashboard() {
     } catch (e) {
       setBusy(null);
       await dialog.confirm({ title: 'Could not start', message: (e as Error).message, confirmLabel: 'OK' });
+    }
+  }
+
+  async function copyLink(p: PresentationSummary) {
+    const info = await api<ShareInfo>(`/presentations/${p.id}/share`);
+    const link = `${location.origin}/join/${info.code}`;
+    try {
+      await navigator.clipboard.writeText(link);
+    } catch {
+      await dialog.confirm({ title: 'Join link', message: link, confirmLabel: 'OK' });
     }
   }
 
@@ -206,6 +216,7 @@ export default function Dashboard() {
                           up
                           button={<button className="btn-ghost btn-sm btn-icon w-8" aria-label={`More actions for ${p.title}`}><MoreHorizontal className="h-4 w-4" /></button>}
                         >
+                          <button className={menuItem} role="menuitem" onClick={() => copyLink(p)}><Link2 className="h-4 w-4 text-ink-3" /> Copy join link</button>
                           <button className={menuItem} role="menuitem" onClick={() => duplicate(p)}><Copy className="h-4 w-4 text-ink-3" /> Duplicate</button>
                           <p className="eyebrow px-2.5 pt-2.5 pb-1">Move to</p>
                           <button className={menuItem} role="menuitem" disabled={p.folderId === null} onClick={() => move(p, null)}>

@@ -105,9 +105,9 @@ export function apiRouter(db: Db, live: LiveManager) {
 
   // ----- Public: join lookup -----
   r.get('/join/:code', async (req, res) => {
-    const sessionId = await live.findByCode(req.params.code);
-    if (!sessionId) return res.status(404).json({ error: 'No live session with that code.' });
-    res.json({ ok: true });
+    const found = await live.lookupCode(req.params.code);
+    if (!found) return res.status(404).json({ error: 'No session with that code.' });
+    res.json(found.status);
   });
 
   // Everything below needs the teacher to be logged in.
@@ -226,6 +226,24 @@ export function apiRouter(db: Db, live: LiveManager) {
     );
     if (!rows.length) return res.status(404).json({ error: 'Not found' });
     res.json({ ok: true });
+  });
+
+  // Join code, link validity; the teacher can extend it from the Share panel.
+  r.get('/presentations/:id/share', async (req, res) => {
+    try {
+      res.json(await live.ensureJoinCode(req.params.id));
+    } catch {
+      res.status(404).json({ error: 'Not found' });
+    }
+  });
+  r.post('/presentations/:id/share', async (req, res) => {
+    const days = Number(req.body?.extendDays);
+    if (![2, 7, 14].includes(days)) return res.status(400).json({ error: 'extendDays must be 2, 7 or 14' });
+    try {
+      res.json(await live.ensureJoinCode(req.params.id, days));
+    } catch {
+      res.status(404).json({ error: 'Not found' });
+    }
   });
 
   r.delete('/presentations/:id', async (req, res) => {

@@ -17,6 +17,17 @@ export type ChartStyle = 'bars' | 'dots';
 export const THEME_IDS = ['paper', 'editorial', 'sorbet', 'chalk', 'midnight', 'ocean'] as const;
 export type ThemeId = (typeof THEME_IDS)[number];
 export const DEFAULT_THEME: ThemeId = 'paper';
+/** Number of avatar designs students are randomly given when they join. */
+export const AVATAR_COUNT = 12;
+/** A deck's join code stays valid this long after it was last used, unless extended. */
+export const JOIN_CODE_HOURS = 48;
+
+export interface ShareInfo {
+  code: string;
+  expiresAt: string;
+}
+
+export type JoinStatus = { live: true } | { live: false; waiting: true; title: string };
 
 export interface Slide {
   id: string;
@@ -162,6 +173,7 @@ export interface PublicSlide {
 export interface RankEntry {
   id: string;
   nickname: string;
+  avatar: number;
   score: number;
   rank: number;
   /** Leaderboard after a question: points from that question and the position before it. */
@@ -171,7 +183,7 @@ export interface RankEntry {
 
 /** Correct answers to the current quiz question, fastest first. */
 export interface RoundSummary {
-  correct: { id: string; nickname: string; ms: number; points: number }[];
+  correct: { id: string; nickname: string; avatar: number; ms: number; points: number }[];
   wrong: number;
   missed: number;
   speedBonus: boolean;
@@ -217,7 +229,7 @@ export interface HostView {
   slide: Slide | null;
   serverNow: number;
   timerEndsAt: number | null;
-  participants: { id: string; nickname: string; connected: boolean; score: number }[];
+  participants: { id: string; nickname: string; avatar: number; connected: boolean; score: number }[];
   answered: number;
   /** Aggregated answers. Only present once revealed. */
   result: SlideResult | null;
@@ -244,7 +256,7 @@ export interface PlayerView {
   myAnswer: AnswerValue | null;
   /** Filled in after reveal on quiz slides. */
   result: { correct: boolean; points: number; ms: number | null; correctIndex?: number; accepted?: string[] } | null;
-  me: { nickname: string; score: number; rank: number | null; prevRank: number | null; gained: number };
+  me: { nickname: string; avatar: number; score: number; rank: number | null; prevRank: number | null; gained: number };
   podium: RankEntry[] | null;
   confused: boolean;
   qa: QaQuestion[];
@@ -255,6 +267,7 @@ export interface JoinOk {
   participantId: string;
   token: string;
   nickname: string;
+  avatar: number;
 }
 export interface JoinErr {
   ok: false;

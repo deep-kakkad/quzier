@@ -5,12 +5,15 @@ import {
   ArrowDown, ArrowRight, ArrowUp, BarChart3, Ban, Check, CircleCheck, CircleHelp, Flag, Hand, Loader2, Lock, MessageSquare, MonitorPlay, Trophy, X, Zap, type LucideIcon,
 } from 'lucide-react';
 import { connectSocket } from '../lib/socket';
+import { Avatar, suggestNickname } from '../lib/avatars';
+import { LiveDot } from '../components/ui';
+import { Dices } from 'lucide-react';
 import Logo from '../components/Logo';
 import TimerRing from '../components/TimerRing';
 import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
-import { REACTIONS, isChoice, isInteractive, isQuiz, type AnswerValue, type JoinErr, type JoinOk, type PlayerView, type PublicSlide } from '../../shared/types';
+import { REACTIONS, isChoice, isInteractive, isQuiz, type AnswerValue, type JoinErr, type JoinOk, type JoinStatus, type PlayerView, type PublicSlide } from '../../shared/types';
 
 const tokenKey = (code: string) => `classpulse:${code}`;
 const readToken = (code: string) => {
@@ -27,6 +30,21 @@ const saveToken = (code: string, t: string) => {
     /* private mode: rejoin won't survive a refresh */
   }
 };
+const NAME_KEY = 'classpulse:nickname';
+const readName = () => {
+  try {
+    return localStorage.getItem(NAME_KEY) ?? '';
+  } catch {
+    return '';
+  }
+};
+const saveName = (n: string) => {
+  try {
+    localStorage.setItem(NAME_KEY, n);
+  } catch {
+    /* ignore */
+  }
+};
 const fmtCode = (raw: string) => {
   const d = raw.replace(/\D/g, '').slice(0, 6);
   return d.length > 3 ? `${d.slice(0, 3)} ${d.slice(3)}` : d;
@@ -36,14 +54,33 @@ export default function Join() {
   const params = useParams();
   const nav = useNavigate();
   const [code, setCode] = useState(params.code ?? '');
-  const [step, setStep] = useState<'code' | 'name' | 'play'>(params.code ? 'name' : 'code');
-  const [nickname, setNickname] = useState('');
+  const [step, setStep] = useState<'code' | 'name' | 'waiting' | 'play'>(params.code ? 'name' : 'code');
+  const [nickname, setNickname] = useState(readName);
+  const [waitingFor, setWaitingFor] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [view, setView] = useState<PlayerView | null>(null);
   const [kicked, setKicked] = useState(false);
   const [online, setOnline] = useState(true);
   const sock = useRef<Socket | null>(null);
+
+  // While a deck hasn't started yet, check every few seconds and move on as soon as it goes live.
+  useEffect(() => {
+    if (step !== 'waiting') return;
+    const c = code.replace(/\D/g, '');
+    const t = setInterval(async () => {
+      const r = await fetch(`/api/join/${c}`).catch(() => null);
+      if (!r || !r.ok) return;
+      const st = (await r.json()) as JoinStatus;
+      if (st.live) {
+        const tok = readToken(c);
+        if (tok) connect(c, '', tok);
+        else setStep('name');
+      }
+    }, 4000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [step, code]);
 
   useEffect(() => {
     if (params.code && readToken(params.code)) connect(params.code, '', readToken(params.code)!);
@@ -68,6 +105,7 @@ export default function Join() {
           joined = true;
           savedToken = r.token;
           saveToken(c, r.token);
+          if (name) saveName(r.nickname);
           setNickname(r.nickname);
           setStep('play');
         } else {
@@ -102,9 +140,15 @@ export default function Join() {
     setError('');
     const res = await fetch(`/api/join/${c}`).catch(() => null);
     setBusy(false);
-    if (!res || !res.ok) return setError(res && res.status === 404 ? 'No live session with that code.' : 'Could not reach the server. Try again in a moment.');
+    if (!res || !res.ok) return setError(res && res.status === 404 ? 'No session with that code.' : 'Could not reach the server. Try again in a moment.');
+    const st = (await res.json()) as JoinStatus;
     setCode(c);
     nav(`/join/${c}`, { replace: true });
+    if (!st.live) {
+      setWaitingFor(st.title);
+      setStep('waiting');
+      return;
+    }
     const t = readToken(c);
     if (t) connect(c, '', t);
     else setStep('name');
@@ -153,6 +197,9 @@ export default function Join() {
             className="input mt-8 h-14 text-center text-[20px] font-medium" maxLength={20} autoFocus autoComplete="nickname"
             placeholder="Nickname" aria-label="Nickname" value={nickname} onChange={(e) => setNickname(e.target.value)}
           />
+          <button type="button" className="btn-ghost btn-sm mx-auto mt-2" onClick={() => setNickname(suggestNickname())}>
+            <Dices className="h-4 w-4" /> Suggest a name
+          </button>
           {error && <p className="mt-3 text-center text-[13px] text-bad">{error}</p>}
           <button className="btn-primary btn-lg mt-4 w-full" disabled={busy || nickname.trim().length < 2}>
             {busy ? 'Joining…' : 'Join'} <ArrowRight className="h-4 w-4" />
@@ -161,8 +208,19 @@ export default function Join() {
       </Shell>
     );
 
+  if (step === 'waiting')
+    return (
+      <Shell>
+        <div className="animate-fade-up flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-10 text-center">
+          <span className="mb-3 grid h-[72px] w-[72px] place-items-center rounded-[22px] bg-surface shadow-card"><LiveDot /></span>
+          <h2 className="t-title2 text-balance">Not started yet</h2>
+          <p className="t-body max-w-xs text-ink-2">“{waitingFor}” hasn’t begun. Keep this page open; you’ll join automatically when the teacher starts.</p>
+        </div>
+      </Shell>
+    );
+
   return (
-    <Shell nickname={nickname} score={view?.me.score} rank={view?.me.rank ?? null} offline={!online} theme={view?.theme}>
+    <Shell nickname={view?.me.nickname ?? nickname} avatar={view?.me.avatar} score={view?.me.score} rank={view?.me.rank ?? null} offline={!online} theme={view?.theme}>
       {!view ? <Center icon={Loader2} spin title="Connecting…" text={error} /> : <Live view={view} socket={sock.current} />}
     </Shell>
   );
@@ -438,13 +496,14 @@ function TypeInput({ onSubmit }: { onSubmit: (v: string) => void }) {
   );
 }
 
-function Shell({ children, nickname, score, rank, offline, theme }: { children: ReactNode; nickname?: string; score?: number; rank?: number | null; offline?: boolean; theme?: string }) {
+function Shell({ children, nickname, avatar, score, rank, offline, theme }: { children: ReactNode; nickname?: string; avatar?: number; score?: number; rank?: number | null; offline?: boolean; theme?: string }) {
   return (
     <div className="theme-bg flex min-h-dvh flex-col bg-canvas px-4 text-ink" data-slide-theme={theme}>
       <header className="-mx-4 flex h-12 items-center justify-between px-4">
         <Logo className="text-[15px]" mark={22} />
         {nickname && (
           <span className="flex items-center gap-2 text-[14px] font-medium">
+            {avatar !== undefined && <Avatar id={avatar} size={24} />}
             {nickname}
             {rank != null && score != null && <span className="num rounded-md bg-surface px-1.5 py-0.5 text-[12px] text-ink-2 shadow-card">{score.toLocaleString()}</span>}
           </span>
