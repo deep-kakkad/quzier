@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ArrowRight } from 'lucide-react';
 import { api } from '../lib/api';
 import Logo from '../components/Logo';
 
@@ -26,26 +27,22 @@ export default function Login() {
 
   return (
     <div className="grid min-h-full place-items-center px-4">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <Logo className="text-2xl" />
-          <p className="mt-3 text-sm text-zinc-500">Sign in to your dashboard</p>
-        </div>
-        <form onSubmit={submit} className="card space-y-4 p-6">
-          <div>
-            <label htmlFor="pw" className="label">Password</label>
-            <input
-              id="pw" type="password" className="input" autoFocus autoComplete="current-password"
-              value={password} onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-          {error && <p className="text-sm text-red-600 dark:text-red-400">{error}</p>}
-          <button className="btn-primary w-full" disabled={busy || !password}>
-            {busy ? 'Signing in…' : 'Sign in'}
+      <div className="animate-fade-up w-full max-w-[360px]">
+        <Logo className="text-[17px]" />
+        <h1 className="t-title mt-10">Welcome back</h1>
+        <p className="t-body mt-1.5 text-ink-2">Sign in to open your presentations.</p>
+        <form onSubmit={submit} className="mt-8 space-y-3">
+          <input
+            id="pw" type="password" className="input h-12 text-[16px]" autoFocus autoComplete="current-password" aria-label="Password" placeholder="Password"
+            value={password} onChange={(e) => setPassword(e.target.value)}
+          />
+          {error && <p className="text-[13px] text-bad">{error}</p>}
+          <button className="btn-primary btn-lg w-full" disabled={busy || !password}>
+            {busy ? 'Signing in…' : 'Sign in'} <ArrowRight className="h-4 w-4" />
           </button>
         </form>
-        <p className="mt-6 text-center text-sm text-zinc-500">
-          Student? <Link to="/join" className="font-medium text-zinc-900 underline-offset-4 hover:underline dark:text-white">Join a session</Link>
+        <p className="t-footnote mt-10">
+          Joining a class? <Link to="/join" className="font-medium text-ink underline-offset-4 hover:underline">Enter a code</Link>
         </p>
       </div>
     </div>

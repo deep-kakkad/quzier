@@ -10,6 +10,7 @@ import ResultView from '../components/ResultView';
 import QR from '../components/QR';
 import TimerRing from '../components/TimerRing';
 import Logo from '../components/Logo';
+import { LiveDot, useDialog } from '../components/ui';
 import { OPTION_COLORS, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { SLIDE_ICONS } from '../lib/slideIcons';
@@ -19,14 +20,32 @@ import { SLIDE_LABELS, isInteractive, isQuiz, type HostView, type QaQuestion, ty
 const fmtCode = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
 type Act = (action: string, extra?: Record<string, unknown>) => void;
 
+/** The one button a presenter needs next, given where the session is. */
+function primaryFor(view: HostView): { label: string; action: string } {
+  const slide = view.slide;
+  const interactive = slide && isInteractive(slide.type);
+  const quiz = slide && isQuiz(slide.type);
+  const isLast = view.index === view.total - 1;
+  const winners = isLast && view.hasQuiz && view.participants.length > 0;
+  if (view.phase === 'lobby') return { label: 'Start', action: 'next' };
+  if (interactive && (view.phase === 'open' || view.phase === 'closed')) return { label: 'Reveal results', action: 'reveal' };
+  if (view.phase === 'revealed' && quiz) return { label: 'Who got it right', action: 'correct' };
+  if (view.phase === 'correct') return { label: 'Leaderboard', action: 'leaderboard' };
+  if (view.phase === 'podium') return { label: 'End session', action: 'end' };
+  return { label: isLast ? (winners ? 'Show winners' : 'Finish') : 'Next', action: 'next' };
+}
+
 export default function Present() {
   const { sessionId } = useParams();
   const nav = useNavigate();
+  const dialog = useDialog();
   const [view, setView] = useState<HostView | null>(null);
   const [error, setError] = useState('');
   const [online, setOnline] = useState(true);
   const [floaters, setFloaters] = useState<{ id: string; emoji: string; x: number }[]>([]);
   const sock = useRef<Socket | null>(null);
+  const viewRef = useRef<HostView | null>(null);
+  viewRef.current = view;
 
   useEffect(() => {
     let s: Socket | null = null;
@@ -59,16 +78,34 @@ export default function Present() {
 
   const act: Act = (action, extra = {}) => sock.current?.emit('host:action', { action, ...extra });
 
+  // Keyboard: → / Space / Enter = main action, ← = back, Q = Q&A, Esc closes Q&A.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const v = viewRef.current;
+      if (!v || v.phase === 'ended' || (e.target as HTMLElement)?.closest('input, textarea, [role=dialog]')) return;
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        const p = primaryFor(v);
+        if (p.action !== 'end') act(p.action);
+      } else if (e.key === 'ArrowLeft') act('prev');
+      else if (e.key.toLowerCase() === 'q') act('qaToggle');
+      else if (e.key === 'Escape' && v.qaOpen) act('qaToggle');
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   if (error)
     return (
       <div className="grid h-full place-items-center text-center">
         <div>
-          <p className="mb-4 text-lg">{error}</p>
+          <p className="t-body mb-4">{error}</p>
           <Link to="/" className="btn-primary">Back to dashboard</Link>
         </div>
       </div>
     );
-  if (!view) return <div className="grid h-full place-items-center text-zinc-400">Connecting…</div>;
+  if (!view) return <div className="grid h-full place-items-center text-ink-3">Connecting…</div>;
 
   const joinUrl = `${location.origin}/join/${view.code}`;
   const joinHost = `${location.host}/join`;
@@ -76,24 +113,22 @@ export default function Present() {
   const onSlide = view.slide && ['open', 'closed', 'revealed'].includes(view.phase);
 
   return (
-    <div className="flex h-dvh flex-col bg-white dark:bg-zinc-950">
+    <div className="flex h-dvh flex-col bg-canvas">
       {view.phase !== 'lobby' && view.phase !== 'ended' && (
-        <header className="flex items-center justify-between gap-4 border-b border-zinc-100 px-6 py-3 text-zinc-500 dark:border-zinc-900 lg:px-10 lg:text-lg">
+        <header className="flex h-12 shrink-0 items-center justify-between px-8 text-[15px] text-ink-2 lg:px-12">
           <span className="flex items-center gap-3">
-            <span>Join at <b className="font-semibold text-zinc-900 dark:text-white">{joinHost}</b></span>
-            <span className="code rounded-md bg-zinc-100 px-2 py-0.5 font-semibold tracking-wider text-zinc-900 dark:bg-zinc-800 dark:text-white">{fmtCode(view.code)}</span>
+            <span>Join at <span className="font-medium text-ink">{joinHost}</span></span>
+            <span className="num rounded-md bg-surface px-2 py-0.5 font-semibold tracking-[0.12em] text-ink shadow-card">{fmtCode(view.code)}</span>
           </span>
-          <span className="flex items-center gap-3 text-sm">
-            {!online && <span className="rounded-full bg-amber-100 px-3 py-1 font-medium text-amber-800">Reconnecting…</span>}
-            {view.index >= 0 && view.phase !== 'podium' && (
-              <span className="num">{view.index + 1} / {view.total}</span>
-            )}
+          <span className="flex items-center gap-4 text-[13px]">
+            {!online && <span className="chip bg-warn-soft text-warn">Reconnecting…</span>}
+            {view.index >= 0 && view.phase !== 'podium' && <span className="num text-ink-3">{view.index + 1} / {view.total}</span>}
           </span>
         </header>
       )}
       {view.index >= 0 && view.phase !== 'podium' && view.phase !== 'ended' && (
-        <div className="h-0.5 bg-zinc-100 dark:bg-zinc-900" aria-hidden>
-          <div className="h-full bg-zinc-900 transition-[width] duration-500 dark:bg-white" style={{ width: `${((view.index + 1) / view.total) * 100}%` }} />
+        <div className="mx-8 h-[3px] shrink-0 overflow-hidden rounded-full bg-surface-3 lg:mx-12" aria-hidden>
+          <div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-[var(--ease-out-quint)]" style={{ width: `${((view.index + 1) / view.total) * 100}%` }} />
         </div>
       )}
 
@@ -113,52 +148,62 @@ export default function Present() {
         </div>
         {view.phase === 'ended' && (
           <div className="grid h-full place-items-center p-8 text-center">
-            <div>
-              <Logo className="mb-8 text-xl" />
-              <h1 className="text-4xl font-semibold tracking-tight">Session ended</h1>
-              <p className="mt-3 text-zinc-500">{view.participants.length} students took part. All answers are saved.</p>
-              <div className="mt-8 flex justify-center gap-3">
-                <button className="btn-primary" onClick={() => nav(`/results/${view.sessionId}`)}>View results</button>
-                <Link to="/" className="btn-secondary">Dashboard</Link>
+            <div className="animate-fade-up">
+              <Logo className="mb-10 text-[17px]" />
+              <h1 className="t-display">Session ended</h1>
+              <p className="t-body mt-4 text-ink-2">{view.participants.length} students took part. Every answer is saved.</p>
+              <div className="mt-10 flex justify-center gap-2">
+                <button className="btn-primary btn-lg" onClick={() => nav(`/results/${view.sessionId}`)}>View results</button>
+                <Link to="/" className="btn-secondary btn-lg">Dashboard</Link>
               </div>
             </div>
           </div>
         )}
       </div>
 
-      {view.phase !== 'ended' && <Controls view={view} connected={connected} act={act} />}
+      {view.phase !== 'ended' && (
+        <Controls
+          view={view}
+          connected={connected}
+          act={act}
+          onEnd={async () => (await dialog.confirm({ title: 'End this session?', message: 'Students are sent to a closing screen. Every answer stays saved.', confirmLabel: 'End session', destructive: true })) && act('end')}
+        />
+      )}
     </div>
   );
 }
 
 function Lobby({ view, joinUrl, joinHost, onKick }: { view: HostView; joinUrl: string; joinHost: string; onKick: (id: string) => void }) {
   return (
-    <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center gap-12 px-8 py-10 lg:px-12">
-      <div className="flex flex-col items-center gap-12 md:flex-row md:items-center md:justify-between">
-        <div className="text-center md:text-left">
+    <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center px-8 py-12 lg:px-12">
+      <div className="flex flex-col items-center gap-12 lg:flex-row lg:items-center lg:justify-between">
+        <div className="animate-fade-up text-center lg:text-left">
           <p className="eyebrow">{view.title}</p>
-          <p className="mt-6 text-2xl text-zinc-600 dark:text-zinc-300 lg:text-3xl">
-            Join at <span className="font-semibold text-zinc-900 dark:text-white">{joinHost}</span>
+          <p className="mt-8 text-[22px] text-ink-2 lg:text-[26px]">
+            Go to <span className="font-semibold text-ink">{joinHost}</span> and enter
           </p>
-          <p className="code mt-3 text-7xl font-semibold tracking-[0.04em] lg:text-[8.5rem] lg:leading-none">{fmtCode(view.code)}</p>
-          <p className="mt-5 text-zinc-500">or scan the code with your phone camera</p>
+          <p data-join-code className="num mt-3 text-[clamp(4.5rem,13vw,10rem)] font-semibold leading-none tracking-[-0.02em]">{fmtCode(view.code)}</p>
+          <p className="t-body mt-6 text-ink-3">or point your phone camera at the code</p>
         </div>
-        <div className="rounded-2xl border border-zinc-200 bg-white p-3 dark:border-zinc-800">
-          <QR text={joinUrl} className="h-52 w-52 lg:h-64 lg:w-64" />
+        <div className="animate-fade-up rounded-[28px] bg-surface p-5 shadow-float" style={{ animationDelay: '120ms' }}>
+          <QR text={joinUrl} className="h-52 w-52 rounded-lg lg:h-64 lg:w-64" />
         </div>
       </div>
-      <div className="border-t border-zinc-100 pt-8 dark:border-zinc-900">
-        <p className="mb-4 flex items-center gap-2 text-zinc-500">
-          <Users className="h-4 w-4" />
-          {view.participants.length === 0 ? 'Waiting for students to join…' : <span><b className="num text-zinc-900 dark:text-white">{view.participants.length}</b> joined</span>}
+      <div className="mt-14">
+        <p className="t-body mb-4 flex items-center gap-2.5 text-ink-2">
+          {view.participants.length === 0 ? (
+            <><LiveDot /> Waiting for students to join…</>
+          ) : (
+            <><Users className="h-4 w-4" /><span className="num font-semibold text-ink">{view.participants.length}</span> joined</>
+          )}
         </p>
         <div className="flex flex-wrap gap-2">
           {view.participants.map((p) => (
-            <span key={p.id} className={`animate-pop group inline-flex items-center gap-1 rounded-lg border px-3.5 py-1.5 text-lg font-medium ${p.connected ? 'border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900' : 'border-dashed border-zinc-200 text-zinc-400 dark:border-zinc-800'}`}>
+            <span key={p.id} className={`animate-pop group inline-flex h-11 items-center gap-1 rounded-xl px-4 text-[18px] font-medium ${p.connected ? 'bg-surface shadow-card' : 'bg-surface-2 text-ink-3'}`}>
               {p.nickname}
               <button
-                onClick={() => confirm(`Remove ${p.nickname} from this session?`) && onKick(p.id)}
-                className="-mr-1 ml-1 hidden rounded p-0.5 text-zinc-400 hover:bg-red-50 hover:text-red-600 group-hover:block"
+                onClick={() => onKick(p.id)}
+                className="-mr-1.5 ml-1 hidden rounded-md p-1 text-ink-3 hover:bg-bad-soft hover:text-bad group-hover:block"
                 aria-label={`Remove ${p.nickname}`}
               >
                 <X className="h-4 w-4" />
@@ -175,11 +220,9 @@ function SlideHeading({ slide, right }: { slide: Slide; right?: React.ReactNode 
   const Icon = SLIDE_ICONS[slide.type];
   return (
     <div className="mb-10 flex items-start justify-between gap-8">
-      <div>
-        <p className="eyebrow mb-3 flex items-center gap-1.5">
-          <Icon className="h-3.5 w-3.5" /> {isQuiz(slide.type) ? 'Quiz' : SLIDE_LABELS[slide.type]}
-        </p>
-        <h1 className="text-4xl font-semibold leading-[1.1] tracking-tight text-balance lg:text-[3.25rem]">{slide.question}</h1>
+      <div className="animate-fade-up">
+        <p className="eyebrow mb-4 flex items-center gap-1.5"><Icon className="h-3.5 w-3.5" /> {isQuiz(slide.type) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
+        <h1 className="t-display text-balance">{slide.question}</h1>
       </div>
       {right}
     </div>
@@ -193,20 +236,25 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
   if (slide.type === 'heading')
     return (
       <div className="mx-auto flex h-full max-w-5xl flex-col justify-center px-10 py-12">
-        <h1 className="text-5xl font-semibold leading-[1.05] tracking-tight text-balance lg:text-7xl">{slide.question}</h1>
-        {slide.body && <p className="mt-8 max-w-3xl whitespace-pre-line text-2xl leading-relaxed text-zinc-500 lg:text-3xl">{slide.body}</p>}
+        <h1 className="animate-fade-up text-[clamp(3rem,7vw,5.5rem)] font-semibold leading-[1.02] tracking-[-0.03em] text-balance">{slide.question}</h1>
+        {slide.body && <p className="animate-fade-up mt-8 max-w-3xl whitespace-pre-line text-[clamp(1.25rem,2.4vw,2rem)] leading-relaxed text-ink-2" style={{ animationDelay: '80ms' }}>{slide.body}</p>}
       </div>
     );
 
   if (slide.type === 'image')
     return (
-      <figure className="flex h-full flex-col items-center justify-center gap-5 p-8">
-        {slide.imageUrl && <img src={slide.imageUrl} alt={slide.question || 'Slide image'} className="max-h-[75vh] max-w-full rounded-xl object-contain" />}
-        {slide.question && <figcaption className="text-center text-2xl text-zinc-600 dark:text-zinc-300">{slide.question}</figcaption>}
+      <figure className="flex h-full flex-col items-center justify-center gap-6 p-8">
+        {slide.imageUrl && <img src={slide.imageUrl} alt={slide.question || 'Slide image'} className="animate-pop max-h-[74vh] max-w-full rounded-2xl object-contain shadow-float" />}
+        {slide.question && <figcaption className="text-center text-[24px] text-ink-2">{slide.question}</figcaption>}
       </figure>
     );
 
   const revealed = view.phase === 'revealed' && view.result;
+  const Row = ({ i, children }: { i: number; children: React.ReactNode }) => (
+    <div className="flex items-center gap-5 rounded-2xl bg-surface px-6 py-5 text-[26px] font-medium shadow-card lg:text-[30px]" style={{ animation: `fade-up .5s ${i * 60}ms var(--ease-out-quint) both` }}>
+      {children}
+    </div>
+  );
   return (
     <div className="mx-auto flex min-h-full max-w-6xl flex-col px-8 py-10 lg:px-12 lg:py-14">
       <SlideHeading slide={slide} right={left !== null && view.phase === 'open' ? <TimerRing left={left} total={slide.timer} size={88} /> : undefined} />
@@ -214,34 +262,38 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
         {revealed ? (
           <ResultView slide={slide} result={view.result!} size="xl" onToggleText={(key, hide) => act(hide ? 'hideText' : 'showText', { key })} />
         ) : slide.type === 'type' ? (
-          <div className="rounded-2xl border-2 border-dashed border-zinc-200 p-14 text-center text-2xl text-zinc-400 dark:border-zinc-800">
+          <div className="animate-fade-up rounded-3xl border-2 border-dashed border-line-strong p-16 text-center text-[26px] text-ink-3">
             Type your answer on your phone
           </div>
         ) : slide.type === 'scale' ? (
-          <div className="divide-y divide-zinc-100 border-y border-zinc-100 dark:divide-zinc-900 dark:border-zinc-900">
+          <div className="space-y-3">
             {slide.options.map((o, i) => (
-              <div key={i} className="flex items-center justify-between gap-6 py-5 text-2xl font-medium lg:text-3xl">
-                <span>{o}</span>
-                <span className="num shrink-0 text-lg font-normal text-zinc-400">1 – {slide.scaleMax ?? 5}</span>
-              </div>
+              <Row key={i} i={i}>
+                <span className="flex-1">{o}</span>
+                <span className="num text-lg font-normal text-ink-3">1 – {slide.scaleMax ?? 5}</span>
+              </Row>
             ))}
+            {slide.scaleLabels?.some(Boolean) && (
+              <p className="num pt-2 text-center text-lg text-ink-3">1 = {slide.scaleLabels[0]} · {slide.scaleMax ?? 5} = {slide.scaleLabels[1]}</p>
+            )}
           </div>
         ) : (
           <div className={`grid gap-3 ${slide.options.length > 3 && slide.type !== 'rank' ? 'md:grid-cols-2' : ''}`}>
             {slide.options.map((o, i) => (
-              <div key={i} className="flex items-center gap-4 rounded-xl border border-zinc-200 px-5 py-4 text-2xl font-medium dark:border-zinc-800 lg:text-[1.75rem]">
-                <span className="num grid h-10 w-10 shrink-0 place-items-center rounded-lg text-lg font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>
+              <Row key={i} i={i}>
+                <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>
                   {slide.type === 'rank' ? i + 1 : letter(i)}
                 </span>
                 {o}
-              </div>
+              </Row>
             ))}
+            {slide.type === 'rank' && <p className="pt-2 text-center text-lg text-ink-3">Put these in order on your phone</p>}
           </div>
         )}
       </div>
       {!revealed && view.phase === 'closed' && (
-        <p className="mt-10 flex items-center justify-center gap-2 text-lg text-zinc-500">
-          <Lock className="h-4 w-4" /> Voting closed — results hidden until you reveal them
+        <p className="mt-10 flex items-center justify-center gap-2 text-[17px] text-ink-2">
+          <Lock className="h-4 w-4" /> Voting closed · results stay hidden until you reveal them
         </p>
       )}
     </div>
@@ -250,34 +302,34 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
 
 /** Who answered correctly, fastest first, with points filling in by speed. */
 function CorrectBoard({ round, slide }: { round: RoundSummary; slide: Slide }) {
-  const answer =
-    slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : slide.options[slide.correct ?? 0];
+  const answer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : slide.options[slide.correct ?? 0];
   const total = round.correct.length + round.wrong + round.missed;
   const shown = round.correct.slice(0, 10);
   return (
     <div className="mx-auto flex min-h-full max-w-5xl flex-col px-8 py-10 lg:px-12 lg:py-14">
-      <p className="eyebrow mb-3 flex items-center gap-1.5"><Check className="h-3.5 w-3.5" /> Correct answers</p>
-      <h1 className="text-4xl font-semibold tracking-tight lg:text-5xl">
-        <span className="num">{round.correct.length}</span> of <span className="num">{total}</span> got it right
-      </h1>
-      <p className="mt-3 text-xl text-zinc-500">
-        Answer: <span className="font-medium text-emerald-600 dark:text-emerald-400">{answer}</span>
-        {round.speedBonus && round.correct.length > 0 && <> · fastest <b className="font-medium text-zinc-900 dark:text-white">{round.correct[0].nickname}</b> in <span className="num">{seconds(round.correct[0].ms)}</span></>}
-      </p>
+      <div className="animate-fade-up">
+        <p className="eyebrow mb-4 flex items-center gap-1.5"><Check className="h-3.5 w-3.5" /> Correct answers</p>
+        <h1 className="t-display">
+          <span className="num">{round.correct.length}</span> of <span className="num">{total}</span> got it right
+        </h1>
+        <p className="mt-4 text-[22px] text-ink-2">
+          Answer <span className="font-semibold text-good">{answer}</span>
+          {round.speedBonus && round.correct.length > 0 && (
+            <> · fastest <span className="font-semibold text-ink">{round.correct[0].nickname}</span> in <span className="num">{seconds(round.correct[0].ms)}</span></>
+          )}
+        </p>
+      </div>
 
       {shown.length === 0 ? (
-        <p className="mt-16 text-center text-2xl text-zinc-400">Nobody got this one.</p>
+        <p className="mt-20 text-center text-[26px] text-ink-3">Nobody got this one.</p>
       ) : (
-        <ol className="mt-10 space-y-2.5">
+        <ol className="mt-12 space-y-2.5">
           {shown.map((c, i) => <CorrectRow key={c.id} pos={i + 1} entry={c} delay={i * 140} speedBonus={round.speedBonus} />)}
         </ol>
       )}
-      {round.correct.length > shown.length && (
-        <p className="mt-4 text-center text-zinc-500">+ {round.correct.length - shown.length} more</p>
-      )}
-      <p className="mt-auto pt-8 text-sm text-zinc-400">
-        <span className="num">{round.wrong}</span> wrong · <span className="num">{round.missed}</span> didn’t answer
-        {round.speedBonus ? ' · faster answers earn up to 1000 points' : ' · 1000 points for every correct answer'}
+      {round.correct.length > shown.length && <p className="mt-4 text-center text-ink-3">+ {round.correct.length - shown.length} more</p>}
+      <p className="num mt-auto pt-10 text-[14px] text-ink-3">
+        {round.wrong} wrong · {round.missed} didn’t answer · {round.speedBonus ? 'faster answers earn up to 1000 points' : '1000 points per correct answer'}
       </p>
     </div>
   );
@@ -291,18 +343,15 @@ function CorrectRow({ pos, entry, delay, speedBonus }: { pos: number; entry: Rou
   }, [delay]);
   const points = useCountUp(0, entry.points, go, 900);
   return (
-    <li className="flex items-center gap-5" style={{ animation: `slideIn .35s ${delay}ms ease-out both` }}>
-      <span className="num w-8 text-right text-xl text-zinc-400">{pos}</span>
-      <div className="relative h-14 flex-1 overflow-hidden rounded-lg bg-zinc-50 dark:bg-zinc-900">
-        <div className="absolute inset-y-0 left-0 bg-emerald-500/15 transition-[width] duration-[900ms] ease-out dark:bg-emerald-400/15"
-          style={{ width: go ? `${(entry.points / 1000) * 100}%` : '0%' }} />
-        <div className="relative flex h-full items-center justify-between px-5 text-2xl">
+    <li className="flex items-center gap-5" style={{ animation: `slideIn .4s ${delay}ms var(--ease-out-quint) both` }}>
+      <span className="num w-8 text-right text-[22px] text-ink-3">{pos}</span>
+      <div className="relative h-[60px] flex-1 overflow-hidden rounded-2xl bg-surface shadow-card">
+        <div className="absolute inset-y-0 left-0 bg-good-soft transition-[width] duration-[900ms] ease-[var(--ease-out-quint)]" style={{ width: go ? `${(entry.points / 1000) * 100}%` : '0%' }} />
+        <div className="relative flex h-full items-center justify-between px-6 text-[26px]">
           <span className="font-medium">{entry.nickname}</span>
-          <span className="flex items-center gap-5">
-            {speedBonus && (
-              <span className="num flex items-center gap-1 text-lg text-zinc-500"><Zap className="h-4 w-4" />{seconds(entry.ms)}</span>
-            )}
-            <span className="num w-24 text-right font-semibold text-emerald-700 dark:text-emerald-400">+{points}</span>
+          <span className="flex items-center gap-6">
+            {speedBonus && <span className="num flex items-center gap-1.5 text-lg text-ink-2"><Zap className="h-4 w-4" />{seconds(entry.ms)}</span>}
+            <span className="num w-24 text-right font-semibold text-good">+{points}</span>
           </span>
         </div>
       </div>
@@ -310,9 +359,9 @@ function CorrectRow({ pos, entry, delay, speedBonus }: { pos: number; entry: Rou
   );
 }
 
-const ROW_H = 64; // px, leaderboard row pitch
+const ROW_H = 68;
 
-/** Top 10: rows start at their previous position and score, then slide to the new order while the points are added. */
+/** Top 10: rows start at their previous position and score, then slide to the new order while points are added. */
 function Leaderboard({ entries }: { entries: RankEntry[] }) {
   const [stage, setStage] = useState(0);
   useEffect(() => {
@@ -320,16 +369,17 @@ function Leaderboard({ entries }: { entries: RankEntry[] }) {
     return () => clearTimeout(t);
   }, []);
   const before = useMemo(() => {
-    // Previous order among the people shown; anyone new to the top 10 enters from below.
     const ordered = [...entries].sort((a, b) => (a.prevRank ?? a.rank) - (b.prevRank ?? b.rank) || a.nickname.localeCompare(b.nickname));
     return new Map(ordered.map((e, i) => [e.id, i]));
   }, [entries]);
   const max = Math.max(1, ...entries.map((e) => e.score));
   return (
     <div className="mx-auto flex min-h-full max-w-4xl flex-col px-8 py-10 lg:py-14">
-      <p className="eyebrow mb-3 flex items-center gap-1.5"><Trophy className="h-3.5 w-3.5" /> Leaderboard</p>
-      <h1 className="mb-10 text-4xl font-semibold tracking-tight lg:text-5xl">Top {Math.min(10, entries.length)}</h1>
-      {entries.length === 0 && <p className="text-zinc-500">No scores yet.</p>}
+      <div className="animate-fade-up mb-12">
+        <p className="eyebrow mb-4 flex items-center gap-1.5"><Trophy className="h-3.5 w-3.5" /> Leaderboard</p>
+        <h1 className="t-display">Top {Math.min(10, entries.length)}</h1>
+      </div>
+      {entries.length === 0 && <p className="text-ink-3">No scores yet.</p>}
       <ol className="relative" style={{ height: entries.length * ROW_H }}>
         {entries.map((e, i) => (
           <LeaderRow key={e.id} entry={e} max={max} top={(stage ? i : (before.get(e.id) ?? i)) * ROW_H} live={stage === 1} />
@@ -344,25 +394,23 @@ function LeaderRow({ entry, max, top, live }: { entry: RankEntry; max: number; t
   const score = useCountUp(entry.score - gained, entry.score, live, 1000);
   const moved = (entry.prevRank ?? entry.rank) - entry.rank;
   return (
-    <li className="absolute inset-x-0 flex items-center gap-4 transition-[top] duration-700 ease-[cubic-bezier(.2,.8,.2,1)]" style={{ top, height: ROW_H - 10 }}>
-      <span className="num w-8 text-right text-2xl font-semibold text-zinc-400">{live ? entry.rank : entry.prevRank ?? entry.rank}</span>
+    <li className="absolute inset-x-0 flex items-center gap-4 transition-[top] duration-700 ease-[var(--ease-out-quint)]" style={{ top, height: ROW_H - 10 }}>
+      <span className="num w-8 text-right text-[26px] font-semibold text-ink-3">{live ? entry.rank : entry.prevRank ?? entry.rank}</span>
       <span className="flex w-8 justify-center" aria-label={moved > 0 ? `up ${moved}` : moved < 0 ? `down ${-moved}` : 'no change'}>
-        {live && moved > 0 && <span className="num flex items-center text-sm font-semibold text-emerald-600 animate-pop"><ArrowUp className="h-4 w-4" />{moved}</span>}
-        {live && moved < 0 && <span className="num flex items-center text-sm font-semibold text-red-500 animate-pop"><ArrowDown className="h-4 w-4" />{-moved}</span>}
-        {live && moved === 0 && <Minus className="h-4 w-4 text-zinc-300 dark:text-zinc-700" />}
+        {live && moved > 0 && <span className="num animate-pop flex items-center text-[14px] font-semibold text-good"><ArrowUp className="h-4 w-4" />{moved}</span>}
+        {live && moved < 0 && <span className="num animate-pop flex items-center text-[14px] font-semibold text-bad"><ArrowDown className="h-4 w-4" />{-moved}</span>}
+        {live && moved === 0 && <Minus className="h-4 w-4 text-ink-3" />}
       </span>
-      <div className="relative h-full flex-1 overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="absolute inset-y-0 left-0 bg-zinc-100 transition-[width] duration-1000 ease-out dark:bg-zinc-800" style={{ width: `${(100 * score) / max}%` }} />
-        <div className="relative flex h-full items-center justify-between px-5 text-2xl">
-          <span className="flex items-center gap-2 font-medium">
-            {live && entry.rank === 1 && <Crown className="h-5 w-5 text-amber-500" />}
+      <div className="relative h-full flex-1 overflow-hidden rounded-2xl bg-surface shadow-card">
+        <div className="absolute inset-y-0 left-0 bg-surface-2 transition-[width] duration-1000 ease-[var(--ease-out-quint)]" style={{ width: `${(100 * score) / max}%` }} />
+        <div className="relative flex h-full items-center justify-between px-6 text-[26px]">
+          <span className="flex items-center gap-2.5 font-medium">
+            {live && entry.rank === 1 && <Crown className="h-5 w-5 text-warn" />}
             {entry.nickname}
           </span>
           <span className="flex items-center gap-4">
             {gained > 0 && (
-              <span className={`num rounded-md bg-emerald-50 px-2 py-0.5 text-base font-semibold text-emerald-700 transition-opacity duration-500 dark:bg-emerald-950 dark:text-emerald-300 ${live ? 'opacity-100' : 'opacity-0'}`}>
-                +{gained}
-              </span>
+              <span className={`chip num bg-good-soft text-good transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}>+{gained}</span>
             )}
             <span className="num w-28 text-right font-semibold">{score.toLocaleString()}</span>
           </span>
@@ -378,26 +426,28 @@ function Podium({ entries }: { entries: RankEntry[] }) {
     return stopConfetti;
   }, [entries.length]);
   const slots = [entries[1], entries[0], entries[2]];
-  const heights = ['h-40', 'h-56', 'h-28'];
+  const heights = ['h-40', 'h-60', 'h-28'];
   const delays = [0.6, 1.2, 0];
   return (
     <div className="flex h-full flex-col items-center justify-center p-8">
-      <p className="eyebrow mb-3 flex items-center gap-1.5"><Trophy className="h-3.5 w-3.5" /> Final results</p>
-      <h1 className="mb-14 text-5xl font-semibold tracking-tight">Winners</h1>
+      <p className="eyebrow mb-4 flex items-center gap-1.5"><Trophy className="h-3.5 w-3.5" /> Final results</p>
+      <h1 className="t-display mb-16">Winners</h1>
       <div className="flex items-end gap-4 lg:gap-6">
         {slots.map((e, i) =>
           e ? (
-            <div key={e.id} className="flex w-40 flex-col items-center lg:w-56" style={{ animation: `pop .4s ${delays[i]}s both` }}>
-              {i === 1 && <Crown className="mb-2 h-8 w-8 text-amber-500" />}
-              <span className="max-w-full truncate text-2xl font-semibold lg:text-3xl">{e.nickname}</span>
-              <span className="num mb-4 text-lg text-zinc-500">{e.score.toLocaleString()}</span>
-              <div className={`animate-rise flex w-full items-start justify-center rounded-t-xl pt-4 ${heights[i]} ${i === 1 ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200'}`}
-                style={{ animationDelay: `${delays[i]}s` }}>
-                <span className="num text-4xl font-semibold">{e.rank}</span>
+            <div key={e.id} className="flex w-40 flex-col items-center lg:w-60" style={{ animation: `pop .4s ${delays[i]}s both` }}>
+              {i === 1 && <Crown className="mb-3 h-8 w-8 text-warn" />}
+              <span className="max-w-full truncate text-[26px] font-semibold lg:text-[30px]">{e.nickname}</span>
+              <span className="num mb-5 text-lg text-ink-2">{e.score.toLocaleString()}</span>
+              <div
+                className={`animate-rise flex w-full items-start justify-center rounded-t-2xl pt-5 ${heights[i]} ${i === 1 ? 'bg-ink text-ink-inverse' : 'bg-surface text-ink shadow-card'}`}
+                style={{ animationDelay: `${delays[i]}s` }}
+              >
+                <span className="num text-[40px] font-semibold">{e.rank}</span>
               </div>
             </div>
           ) : (
-            <div key={i} className="w-40 lg:w-56" />
+            <div key={i} className="w-40 lg:w-60" />
           ),
         )}
       </div>
@@ -408,34 +458,30 @@ function Podium({ entries }: { entries: RankEntry[] }) {
 function QaPanel({ qa, act }: { qa: QaQuestion[]; act: Act }) {
   const visible = qa.filter((q) => !q.hidden);
   return (
-    <div className="absolute inset-0 z-30 overflow-y-auto bg-white px-8 py-10 dark:bg-zinc-950 lg:px-12 lg:py-14">
+    <div className="absolute inset-0 z-30 overflow-y-auto bg-canvas px-8 py-10 lg:px-12 lg:py-14">
       <div className="mx-auto max-w-5xl">
         <div className="mb-10 flex items-start justify-between gap-4">
-          <div>
-            <p className="eyebrow mb-3 flex items-center gap-1.5"><MessageSquare className="h-3.5 w-3.5" /> Q&amp;A</p>
-            <h1 className="text-4xl font-semibold tracking-tight lg:text-5xl">Questions from the class</h1>
+          <div className="animate-fade-up">
+            <p className="eyebrow mb-4 flex items-center gap-1.5"><MessageSquare className="h-3.5 w-3.5" /> Q&amp;A</p>
+            <h1 className="t-display">Questions from the class</h1>
           </div>
           <button className="btn-secondary" onClick={() => act('qaToggle')}><X className="h-4 w-4" /> Close Q&amp;A</button>
         </div>
-        {visible.length === 0 && <p className="text-xl text-zinc-500">No questions yet. Students can ask from the Q&amp;A button on their phones.</p>}
-        <ul className="divide-y divide-zinc-100 border-y border-zinc-100 dark:divide-zinc-900 dark:border-zinc-900">
-          {visible.map((q) => (
-            <li key={q.id} className={`animate-pop flex items-start gap-6 py-5 ${q.answered ? 'opacity-45' : ''}`}>
-              <span className="flex w-14 shrink-0 flex-col items-center rounded-lg border border-zinc-200 py-1.5 dark:border-zinc-800">
-                <ArrowUp className="h-4 w-4 text-zinc-400" />
-                <span className="num text-xl font-semibold">{q.votes}</span>
+        {visible.length === 0 && <p className="text-[22px] text-ink-3">No questions yet. Students can ask from the Q&amp;A button on their phones.</p>}
+        <ul className="space-y-3">
+          {visible.map((q, i) => (
+            <li key={q.id} className={`flex items-start gap-6 rounded-2xl bg-surface p-5 shadow-card transition-opacity ${q.answered ? 'opacity-45' : ''}`} style={{ animation: `fade-up .4s ${i * 50}ms var(--ease-out-quint) both` }}>
+              <span className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-surface-2 py-2">
+                <ArrowUp className="h-4 w-4 text-ink-3" />
+                <span className="num text-[22px] font-semibold">{q.votes}</span>
               </span>
               <div className="min-w-0 flex-1">
-                <p className={`text-2xl leading-snug lg:text-[1.75rem] ${q.answered ? 'line-through' : ''}`}>{q.text}</p>
-                <p className="mt-1.5 text-sm text-zinc-500">{q.author}</p>
+                <p className={`text-[26px] leading-snug lg:text-[28px] ${q.answered ? 'line-through' : ''}`}>{q.text}</p>
+                <p className="t-footnote mt-1.5">{q.author}</p>
               </div>
               <div className="flex shrink-0 gap-1">
-                <button className="btn-ghost" onClick={() => act('qaAnswered', { questionId: q.id })}>
-                  <Check className="h-4 w-4" /> {q.answered ? 'Undo' : 'Answered'}
-                </button>
-                <button className="btn-ghost text-zinc-500" onClick={() => act('qaHide', { questionId: q.id })} aria-label="Hide question">
-                  <EyeOff className="h-4 w-4" />
-                </button>
+                <button className="btn-ghost" onClick={() => act('qaAnswered', { questionId: q.id })}><Check className="h-4 w-4" /> {q.answered ? 'Undo' : 'Answered'}</button>
+                <button className="btn-ghost btn-icon text-ink-3" onClick={() => act('qaHide', { questionId: q.id })} aria-label="Hide question"><EyeOff className="h-4 w-4" /></button>
               </div>
             </li>
           ))}
@@ -445,66 +491,42 @@ function QaPanel({ qa, act }: { qa: QaQuestion[]; act: Act }) {
   );
 }
 
-function Controls({ view, connected, act }: { view: HostView; connected: number; act: Act }) {
+function Controls({ view, connected, act, onEnd }: { view: HostView; connected: number; act: Act; onEnd: () => void }) {
   const slide = view.slide;
   const interactive = slide && isInteractive(slide.type);
-  const quiz = slide && isQuiz(slide.type);
   const isLast = view.index === view.total - 1;
   const winners = isLast && view.hasQuiz && view.participants.length > 0;
   const nextLabel = isLast ? (winners ? 'Show winners' : 'Finish') : 'Next';
-
-  let primary: { label: string; action: string } = { label: nextLabel, action: 'next' };
-  if (view.phase === 'lobby') primary = { label: 'Start', action: 'next' };
-  else if (interactive && (view.phase === 'open' || view.phase === 'closed')) primary = { label: 'Reveal results', action: 'reveal' };
-  else if (view.phase === 'revealed' && quiz) primary = { label: 'Who got it right', action: 'correct' };
-  else if (view.phase === 'correct') primary = { label: 'Leaderboard', action: 'leaderboard' };
-  else if (view.phase === 'podium') primary = { label: 'End session', action: 'end' };
-
+  const primary = primaryFor(view);
   const showNext = primary.action !== 'next' && view.phase !== 'podium' && view.phase !== 'lobby';
   const openQs = view.qa.filter((q) => !q.hidden && !q.answered).length;
 
   // Right padding keeps buttons clear of the "Powered by Netlify" badge (fixed, 201x64, bottom-right) on free hosting.
   return (
-    <div className="flex flex-wrap items-center gap-2 border-t border-zinc-200 bg-zinc-50/80 px-4 pt-3 pb-[76px] dark:border-zinc-800 dark:bg-zinc-900/60 sm:pb-3 sm:pl-6 sm:pr-[220px]">
-      <button className="btn-ghost" onClick={() => act('prev')} disabled={view.phase === 'lobby'}>
-        <ArrowLeft className="h-4 w-4" /> Back
-      </button>
+    <div className="flex shrink-0 flex-wrap items-center gap-2 bg-surface/80 px-4 pt-3 pb-[76px] shadow-[0_-1px_0_var(--cp-line)] backdrop-blur-xl sm:pb-3 sm:pl-6 sm:pr-[220px]">
+      <button className="btn-ghost" onClick={() => act('prev')} disabled={view.phase === 'lobby'}><ArrowLeft className="h-4 w-4" /> Back</button>
 
-      <div className="flex flex-1 items-center justify-center gap-2 text-sm">
+      <div className="flex flex-1 items-center justify-center gap-2">
         {interactive && ['open', 'closed', 'revealed'].includes(view.phase) ? (
-          <span className="num rounded-md border border-zinc-200 bg-white px-3 py-1.5 font-medium dark:border-zinc-700 dark:bg-zinc-800" aria-live="polite">
-            {view.answered} / {connected} answered
+          <span className="num chip h-9 bg-surface-2 px-3.5 text-[14px]" aria-live="polite">
+            <span className="font-semibold">{view.answered}</span><span className="text-ink-3">/ {connected} answered</span>
           </span>
         ) : (
-          <span className="flex items-center gap-1.5 text-zinc-500"><Users className="h-4 w-4" /><span className="num">{connected}</span> connected</span>
+          <span className="num flex items-center gap-1.5 text-[14px] text-ink-2"><Users className="h-4 w-4" />{connected} connected</span>
         )}
-        {interactive && view.phase === 'open' && (
-          <button className="btn-ghost" onClick={() => act('close')}><Lock className="h-4 w-4" /> Close voting</button>
-        )}
-        {(view.phase === 'leaderboard' || view.phase === 'correct') && (
-          <button className="btn-ghost" onClick={() => act('results')}>Back to results</button>
-        )}
+        {interactive && view.phase === 'open' && <button className="btn-ghost" onClick={() => act('close')}><Lock className="h-4 w-4" /> Close voting</button>}
+        {(view.phase === 'leaderboard' || view.phase === 'correct') && <button className="btn-ghost" onClick={() => act('results')}>Back to results</button>}
         {view.confused > 0 && view.phase !== 'lobby' && (
-          <span className="flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1.5 font-medium text-amber-800 ring-1 ring-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:ring-amber-900" aria-live="polite">
-            <CircleHelp className="h-4 w-4" /><span className="num">{view.confused}</span> confused
-          </span>
+          <span className="chip h-9 bg-warn-soft px-3 text-[14px] text-warn" aria-live="polite"><CircleHelp className="h-4 w-4" /><span className="num">{view.confused}</span> confused</span>
         )}
         <button className={view.qaOpen ? 'btn-primary' : 'btn-ghost'} aria-pressed={view.qaOpen} onClick={() => act('qaToggle')}>
-          <MessageSquare className="h-4 w-4" /> Q&amp;A{openQs > 0 && <span className="num">({openQs})</span>}
+          <MessageSquare className="h-4 w-4" /> Q&amp;A{openQs > 0 && <span className="num rounded-md bg-ink/10 px-1.5 text-[12px]">{openQs}</span>}
         </button>
       </div>
 
-      <button className="btn-ghost text-zinc-500" onClick={() => confirm('End this session for everyone? Results are saved.') && act('end')}>
-        <Power className="h-4 w-4" /> End
-      </button>
-      {showNext && (
-        <button className="btn-secondary" onClick={() => act('next')}>
-          {nextLabel} <ArrowRight className="h-4 w-4" />
-        </button>
-      )}
-      <button className="btn-primary px-5" onClick={() => act(primary.action)}>
-        {primary.label} <ChevronRight className="h-4 w-4" />
-      </button>
+      <button className="btn-ghost text-ink-3" onClick={onEnd}><Power className="h-4 w-4" /> End</button>
+      {showNext && <button className="btn-secondary" onClick={() => act('next')}>{nextLabel} <ArrowRight className="h-4 w-4" /></button>}
+      <button className="btn-primary px-5" onClick={() => act(primary.action)}>{primary.label} <ChevronRight className="h-4 w-4" /></button>
     </div>
   );
 }

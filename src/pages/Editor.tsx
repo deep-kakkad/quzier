@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plus, Trash2, X, Zap } from 'lucide-react';
 import { api } from '../lib/api';
 import { OPTION_COLORS, letter } from '../lib/colors';
 import { SLIDE_ICONS } from '../lib/slideIcons';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, Play, Plus, Trash2, X, Zap } from 'lucide-react';
+import { Field, Segmented, Switch, useDialog } from '../components/ui';
 import {
-  SLIDE_LABELS,
-  TIMER_CHOICES,
   MAX_IMAGE_CHARS,
+  SLIDE_LABELS,
   isChoice,
   isInteractive,
   isQuiz,
@@ -18,18 +18,22 @@ import {
 } from '../../shared/types';
 
 const TYPE_ORDER: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'quiz', 'tf', 'type', 'heading', 'image'];
-const TYPE_ICON = SLIDE_ICONS;
 const TYPE_HINT: Record<SlideType, string> = {
-  mcq: 'Poll · pick one option',
-  ynm: 'Poll · quick opinion',
-  scale: 'Poll · rate statements 1–5 or 1–10',
-  rank: 'Poll · put items in order',
-  quiz: 'Scored · one correct answer',
-  tf: 'Scored · true or false',
-  type: 'Scored · students type the answer',
-  heading: 'Text only · no answers',
-  image: 'Picture with a caption · no answers',
+  mcq: 'Pick one option',
+  ynm: 'Quick opinion',
+  scale: 'Rate statements',
+  rank: 'Put items in order',
+  quiz: 'One correct answer',
+  tf: 'True or false',
+  type: 'Students type it',
+  heading: 'Title and text',
+  image: 'Picture with caption',
 };
+const GROUPS: { name: string; types: SlideType[] }[] = [
+  { name: 'Polls', types: ['mcq', 'ynm', 'scale', 'rank'] },
+  { name: 'Quiz · scored', types: ['quiz', 'tf', 'type'] },
+  { name: 'Content', types: ['heading', 'image'] },
+];
 const LIST_TYPES: SlideType[] = ['mcq', 'quiz', 'rank', 'scale'];
 
 /** Converts a slide to another type, keeping what still makes sense. */
@@ -46,6 +50,7 @@ function changeType(s: Slide, type: SlideType): Slide {
     timer: isQuiz(type) && !isQuiz(s.type) ? base.timer : isInteractive(type) ? s.timer : 0,
     correct: type === 'quiz' || type === 'tf' ? Math.min(s.correct ?? 0, options.length - 1) : undefined,
     chart: base.chart ? (s.chart ?? base.chart) : undefined,
+    speedBonus: isQuiz(type) ? (s.speedBonus ?? true) : undefined,
   };
 }
 
@@ -85,95 +90,10 @@ async function fileToDataUrl(file: File): Promise<string> {
   throw new Error('That image is too large. Try a smaller one.');
 }
 
-/** Editable list of lines (options, statements, items, accepted answers). */
-function ListEditor({
-  label, items, min, max, placeholder, onChange, marker,
-}: {
-  label: string;
-  items: string[];
-  min: number;
-  max: number;
-  placeholder: (i: number) => string;
-  onChange: (items: string[], removedIndex?: number) => void;
-  marker?: (i: number) => React.ReactNode;
-}) {
-  return (
-    <div>
-      <span className="label">{label}</span>
-      <div className="space-y-2">
-        {items.map((o, i) => (
-          <div key={i} className="flex items-center gap-2">
-            {marker?.(i)}
-            <input className="input py-2" maxLength={120} placeholder={placeholder(i)} value={o}
-              onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
-            <button className="btn-ghost px-2" disabled={items.length <= min} aria-label={`Remove line ${i + 1}`}
-              onClick={() => onChange(items.filter((_, j) => j !== i), i)}><X className="h-4 w-4" /></button>
-          </div>
-        ))}
-      </div>
-      {items.length < max && (
-        <button className="btn-ghost mt-2 px-2" onClick={() => onChange([...items, ''])}><Plus className="h-4 w-4" /> Add</button>
-      )}
-    </div>
-  );
-}
-
-function SlidePreview({ slide }: { slide: Slide }) {
-  if (slide.type === 'heading')
-    return (
-      <div className="text-center">
-        <h2 className="text-2xl font-semibold tracking-tight sm:text-4xl">{slide.question || <span className="text-zinc-300">Title</span>}</h2>
-        {slide.body && <p className="mt-4 whitespace-pre-line text-zinc-500 sm:text-lg">{slide.body}</p>}
-      </div>
-    );
-  if (slide.type === 'image')
-    return slide.imageUrl ? (
-      <figure className="flex h-full flex-col items-center justify-center gap-3">
-        <img src={slide.imageUrl} alt={slide.question || 'Slide image'} className="max-h-[85%] max-w-full rounded-lg object-contain" />
-        {slide.question && <figcaption className="text-center text-zinc-600 dark:text-zinc-300">{slide.question}</figcaption>}
-      </figure>
-    ) : (
-      <p className="text-center text-zinc-400">Add an image in the settings panel →</p>
-    );
-  return (
-    <>
-      <h2 className="mb-6 text-xl font-semibold tracking-tight sm:text-3xl">{slide.question || <span className="text-zinc-300">Your question</span>}</h2>
-      {slide.type === 'type' ? (
-        <div className="rounded-xl border-2 border-dashed border-zinc-200 p-4 text-center text-zinc-400 dark:border-zinc-700">Students type their answer on their phone</div>
-      ) : slide.type === 'scale' ? (
-        <div className="space-y-3">
-          {slide.options.map((o, i) => (
-            <div key={i}>
-              <p className="mb-1 font-medium">{o || <span className="text-zinc-300">Statement {i + 1}</span>}</p>
-              <div className="flex gap-1">
-                {Array.from({ length: slide.scaleMax ?? 5 }, (_, k) => (
-                  <span key={k} className="grid h-7 flex-1 place-items-center rounded-md bg-zinc-100 text-xs text-zinc-500 dark:bg-zinc-800">{k + 1}</span>
-                ))}
-              </div>
-            </div>
-          ))}
-          <div className="flex justify-between text-xs text-zinc-500"><span>{slide.scaleLabels?.[0]}</span><span>{slide.scaleLabels?.[1]}</span></div>
-        </div>
-      ) : (
-        <div className={`grid gap-2 ${slide.type === 'rank' ? '' : 'sm:grid-cols-2'}`}>
-          {slide.options.map((o, i) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl border border-zinc-200 px-3 py-2.5 dark:border-zinc-700">
-              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-sm font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>
-                {slide.type === 'rank' ? i + 1 : letter(i)}
-              </span>
-              <span className="truncate font-medium">{o || <span className="text-zinc-300">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
-              {(slide.type === 'quiz' || slide.type === 'tf') && slide.correct === i && <Check className="ml-auto h-5 w-5 text-emerald-600" />}
-            </div>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
-
 export default function Editor() {
   const { id } = useParams();
   const nav = useNavigate();
+  const dialog = useDialog();
   const [deck, setDeck] = useState<Presentation | null>(null);
   const [sel, setSel] = useState(0);
   const [status, setStatus] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved');
@@ -181,6 +101,7 @@ export default function Editor() {
   const [starting, setStarting] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef<Presentation | null>(null);
+  const addRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     api<Presentation>(`/presentations/${id}`).then((p) => {
@@ -188,6 +109,18 @@ export default function Editor() {
       latest.current = p;
     });
   }, [id]);
+
+  useEffect(() => {
+    if (!adding) return;
+    const close = (e: MouseEvent) => !addRef.current?.contains(e.target as Node) && setAdding(false);
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && setAdding(false);
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', key);
+    };
+  }, [adding]);
 
   const save = useCallback(async () => {
     const p = latest.current;
@@ -213,7 +146,6 @@ export default function Editor() {
     saveTimer.current = setTimeout(save, 700);
   };
 
-  // Save before leaving the page.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
       if (status === 'dirty' || status === 'saving') e.preventDefault();
@@ -222,10 +154,10 @@ export default function Editor() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [status]);
 
-  if (!deck) return <div className="grid h-full place-items-center text-zinc-400">Loading…</div>;
+  if (!deck) return <div className="grid h-full place-items-center text-ink-3">Loading…</div>;
   const slides = deck.slides;
-  const slide: Slide | undefined = slides[Math.min(sel, slides.length - 1)];
   const selIdx = Math.min(sel, slides.length - 1);
+  const slide: Slide | undefined = slides[selIdx];
 
   const setSlide = (patch: Partial<Slide>) =>
     update((p) => ({ ...p, slides: p.slides.map((s, i) => (i === selIdx ? { ...s, ...patch } : s)) }));
@@ -259,8 +191,9 @@ export default function Editor() {
     setSel(selIdx + 1);
   };
 
-  const remove = () => {
+  const remove = async () => {
     if (!slide) return;
+    if (slide.question.trim() && !(await dialog.confirm({ title: 'Delete this slide?', message: slide.question, confirmLabel: 'Delete', destructive: true }))) return;
     update((p) => ({ ...p, slides: p.slides.filter((_, i) => i !== selIdx) }));
     setSel(Math.max(0, selIdx - 1));
   };
@@ -281,89 +214,97 @@ export default function Editor() {
   }
 
   return (
-    <div className="flex h-full flex-col">
-      {/* Top bar */}
-      <header className="flex items-center gap-3 border-b border-zinc-200 bg-white px-3 py-2.5 dark:border-zinc-800 dark:bg-zinc-950 sm:px-4">
-        <Link to="/" className="btn-ghost px-2.5" aria-label="Back to dashboard"><ArrowLeft className="h-4 w-4" /></Link>
+    <div className="flex h-full flex-col bg-canvas">
+      <header className="flex h-14 shrink-0 items-center gap-2 bg-surface/70 px-3 backdrop-blur-xl">
+        <Link to="/" className="btn-ghost btn-icon" aria-label="Back to dashboard"><ArrowLeft className="h-4 w-4" /></Link>
         <input
           aria-label="Presentation title"
-          className="min-w-0 flex-1 rounded-lg bg-transparent px-2 py-1.5 text-base font-semibold hover:bg-zinc-100 focus:bg-zinc-100 focus:outline-none dark:hover:bg-zinc-800 dark:focus:bg-zinc-800"
+          className="h-9 min-w-0 flex-1 rounded-lg bg-transparent px-2 text-[15px] font-semibold tracking-[-0.01em] transition-colors hover:bg-surface-2 focus:bg-surface-2 focus:outline-none"
           value={deck.title}
           onChange={(e) => update((p) => ({ ...p, title: e.target.value }))}
         />
-        <span className={`hidden text-xs sm:inline ${status === 'error' ? 'text-red-500' : 'text-zinc-400'}`}>
-          {status === 'saved' ? 'All changes saved' : status === 'error' ? 'Save failed, retrying on next edit' : 'Saving…'}
+        <span className={`hidden items-center gap-1.5 text-[12px] sm:flex ${status === 'error' ? 'text-bad' : 'text-ink-3'}`} aria-live="polite">
+          <span className={`h-1.5 w-1.5 rounded-full ${status === 'saved' ? 'bg-good' : status === 'error' ? 'bg-bad' : 'bg-ink-3'}`} />
+          {status === 'saved' ? 'Saved' : status === 'error' ? 'Not saved' : 'Saving…'}
         </span>
-        <button className="btn-primary" onClick={present} disabled={starting || slides.length === 0}>
+        <button className="btn-primary ml-2" onClick={present} disabled={starting || slides.length === 0}>
           <Play className="h-3.5 w-3.5 fill-current" /> Present
         </button>
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-        {/* Slide list */}
-        <aside className="flex shrink-0 gap-2 overflow-x-auto border-b border-zinc-200 bg-white p-3 dark:border-zinc-800 dark:bg-zinc-950 md:w-60 md:flex-col md:overflow-y-auto md:border-r md:border-b-0">
+        {/* Filmstrip */}
+        <aside className="flex shrink-0 gap-3 overflow-x-auto border-t border-line bg-surface p-3 md:w-[232px] md:flex-col md:overflow-y-auto md:border-t-0 md:border-r">
           {slides.map((s, i) => (
             <button
               key={s.id}
               onClick={() => setSel(i)}
-              className={`group relative flex w-40 shrink-0 gap-2 rounded-xl border p-2.5 text-left transition md:w-full ${
-                i === selIdx
-                  ? 'border-zinc-900 bg-white shadow-xs dark:border-white dark:bg-zinc-900'
-                  : 'border-zinc-200 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700'
-              }`}
+              aria-current={i === selIdx ? 'true' : undefined}
+              className="group flex w-44 shrink-0 items-start gap-2 text-left md:w-full"
             >
-              <span className="w-5 text-xs font-semibold text-zinc-400">{i + 1}</span>
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-zinc-500">
-                  {(() => { const I = TYPE_ICON[s.type]; return <I className="h-3 w-3" />; })()} {SLIDE_LABELS[s.type]}
-                </span>
-                <span className="mt-0.5 line-clamp-2 block text-sm">{s.question || <em className="text-zinc-400">Untitled</em>}</span>
+              <span className={`num mt-1 w-4 text-right text-[11px] ${i === selIdx ? 'font-semibold text-ink' : 'text-ink-3'}`}>{i + 1}</span>
+              <span
+                className={`relative block aspect-[16/10] flex-1 overflow-hidden rounded-lg bg-canvas transition-shadow duration-200 ${
+                  i === selIdx ? 'shadow-[0_0_0_2px_var(--cp-accent)]' : 'shadow-card group-hover:shadow-float'
+                }`}
+              >
+                <SlideMini slide={s} />
+                {allProblems[i].length > 0 && <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-warn" title={allProblems[i].join(', ')} />}
               </span>
-              {allProblems[i].length > 0 && <span className="absolute top-2 right-2 h-2 w-2 rounded-full bg-amber-500" title={allProblems[i].join(', ')} />}
             </button>
           ))}
-          <div className="relative shrink-0 md:mt-1">
+          <div className="relative shrink-0 md:mt-1 md:pl-6" ref={addRef}>
             <button className="btn-secondary h-full w-36 md:w-full" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
               <Plus className="h-4 w-4" /> Add slide
             </button>
             {adding && (
-              <div className="absolute left-0 z-20 mt-2 max-h-[70vh] w-72 overflow-y-auto rounded-xl border border-zinc-200 bg-white p-1.5 shadow-xl dark:border-zinc-700 dark:bg-zinc-900 md:top-full">
-                {TYPE_ORDER.map((t) => (
-                  <button key={t} onClick={() => addSlide(t)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
-                    <span className="grid h-8 w-8 place-items-center rounded-md border border-zinc-200 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300">{(() => { const I = TYPE_ICON[t]; return <I className="h-4 w-4" />; })()}</span>
-                    <span>
-                      <span className="block text-sm font-semibold">{SLIDE_LABELS[t]}</span>
-                      <span className="block text-xs text-zinc-500">{TYPE_HINT[t]}</span>
-                    </span>
-                  </button>
+              <div className="animate-pop absolute left-0 z-20 mt-2 w-[22rem] rounded-2xl bg-surface p-2 shadow-pop md:left-6 md:top-full" role="menu">
+                {GROUPS.map((g) => (
+                  <div key={g.name}>
+                    <p className="eyebrow px-2.5 pt-2.5 pb-1.5">{g.name}</p>
+                    <div className="grid grid-cols-2 gap-1">
+                      {g.types.map((t) => {
+                        const I = SLIDE_ICONS[t];
+                        return (
+                          <button key={t} role="menuitem" onClick={() => addSlide(t)} className="flex items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-2">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink"><I className="h-4 w-4" /></span>
+                            <span className="min-w-0">
+                              <span className="block truncate text-[14px] font-medium">{SLIDE_LABELS[t]}</span>
+                              <span className="block truncate text-[12px] text-ink-2">{TYPE_HINT[t]}</span>
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
           </div>
         </aside>
 
-        {/* Preview */}
-        <main className="min-h-0 flex-1 overflow-y-auto bg-zinc-100 p-4 dark:bg-zinc-900/40 sm:p-8">
+        {/* Canvas */}
+        <main className="min-h-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
           {slide ? (
-            <div className="mx-auto max-w-3xl">
-              <div className="card flex aspect-video flex-col justify-center overflow-hidden p-6 sm:p-10">
+            <div className="mx-auto max-w-[900px]">
+              <div key={slide.id} className="animate-pop flex aspect-video flex-col justify-center overflow-hidden rounded-[22px] bg-surface p-8 shadow-float sm:p-12">
                 <SlidePreview slide={slide} />
               </div>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-sm">
-                <span className="text-zinc-500">
+              <div className="mt-4 flex items-center justify-between gap-3">
+                <span className="t-footnote num">
                   Slide {selIdx + 1} of {slides.length}
-                  {isInteractive(slide.type) && ` · ${slide.timer ? `${slide.timer}s timer` : 'no timer'}`}
+                  {isInteractive(slide.type) && ` · ${slide.timer ? `${slide.timer} s` : 'no timer'}`}
                 </span>
-                <div className="flex gap-1">
-                  <button className="btn-ghost px-3" onClick={() => move(-1)} disabled={selIdx === 0} aria-label="Move slide up"><ArrowUp className="h-4 w-4" /></button>
-                  <button className="btn-ghost px-3" onClick={() => move(1)} disabled={selIdx === slides.length - 1} aria-label="Move slide down"><ArrowDown className="h-4 w-4" /></button>
-                  <button className="btn-ghost" onClick={duplicate}><Copy className="h-4 w-4" /> Duplicate</button>
-                  <button className="btn-danger" onClick={remove}><Trash2 className="h-4 w-4" /> Delete</button>
+                <div className="inline-flex gap-0.5 rounded-xl bg-surface p-1 shadow-card">
+                  <button className="btn-ghost btn-sm btn-icon w-8" onClick={() => move(-1)} disabled={selIdx === 0} aria-label="Move slide up"><ArrowUp className="h-4 w-4" /></button>
+                  <button className="btn-ghost btn-sm btn-icon w-8" onClick={() => move(1)} disabled={selIdx === slides.length - 1} aria-label="Move slide down"><ArrowDown className="h-4 w-4" /></button>
+                  <button className="btn-ghost btn-sm" onClick={duplicate}><Copy className="h-4 w-4" /> Duplicate</button>
+                  <button className="btn-ghost btn-sm text-ink-2 hover:text-bad" onClick={remove}><Trash2 className="h-4 w-4" /> Delete</button>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="grid h-full place-items-center text-center text-zinc-500">
+            <div className="grid h-full place-items-center text-center text-ink-2">
               <div>
                 <p className="mb-3">This presentation has no slides.</p>
                 <button className="btn-primary" onClick={() => addSlide('mcq')}>Add a slide</button>
@@ -372,152 +313,187 @@ export default function Editor() {
           )}
         </main>
 
-        {/* Settings */}
-        {slide && (
-          <aside className="shrink-0 space-y-5 overflow-y-auto border-t border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-950 md:w-80 md:border-t-0 md:border-l">
-            <div>
-              <label className="label" htmlFor="type">Slide type</label>
-              <select id="type" className="input" value={slide.type} onChange={(e) => setSlide(changeType(slide, e.target.value as SlideType))}>
-                {TYPE_ORDER.map((t) => <option key={t} value={t}>{SLIDE_LABELS[t]}</option>)}
-              </select>
-            </div>
-
-            <div>
-              <label className="label" htmlFor="q">{slide.type === 'heading' ? 'Title' : slide.type === 'image' ? 'Caption (optional)' : 'Question'}</label>
-              <textarea
-                id="q" rows={3} maxLength={300} className="input resize-none"
-                placeholder={slide.type === 'heading' ? 'Section title' : slide.type === 'image' ? 'Shown under the image' : 'What do you want to ask?'}
-                value={slide.question} onChange={(e) => setSlide({ question: e.target.value })}
-              />
-            </div>
-
-            {slide.type === 'heading' && (
-              <div>
-                <label className="label" htmlFor="body">Text</label>
-                <textarea id="body" rows={5} maxLength={1000} className="input resize-none" placeholder="Optional paragraph or bullet points"
-                  value={slide.body ?? ''} onChange={(e) => setSlide({ body: e.target.value })} />
-              </div>
-            )}
-
-            {(slide.type === 'mcq' || slide.type === 'quiz') && (
-              <ListEditor
-                label={slide.type === 'quiz' ? 'Options · tick the correct one' : 'Options'}
-                items={slide.options} min={2} max={8} placeholder={(i) => `Option ${i + 1}`}
-                marker={(i) =>
-                  slide.type === 'quiz' ? (
-                    <input type="radio" name="correct" aria-label={`Option ${letter(i)} is correct`} className="h-4 w-4 accent-emerald-600"
-                      checked={slide.correct === i} onChange={() => setSlide({ correct: i })} />
-                  ) : (
-                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-md text-xs font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>{letter(i)}</span>
-                  )
-                }
-                onChange={(options, removed) => {
-                  const c = slide.correct ?? 0;
-                  const correct = slide.type === 'quiz' && removed !== undefined ? (c === removed ? 0 : c > removed ? c - 1 : c) : slide.correct;
-                  setSlide({ options, correct });
-                }}
-              />
-            )}
-
-            {slide.type === 'rank' && (
-              <ListEditor label="Items to rank" items={slide.options} min={2} max={8} placeholder={(i) => `Item ${i + 1}`}
-                onChange={(options) => setSlide({ options })} />
-            )}
-
-            {slide.type === 'scale' && (
-              <>
-                <ListEditor label="Statements to rate" items={slide.options} min={1} max={6} placeholder={(i) => `Statement ${i + 1}`}
-                  onChange={(options) => setSlide({ options })} />
-                <div>
-                  <label className="label" htmlFor="scalemax">Scale</label>
-                  <select id="scalemax" className="input" value={slide.scaleMax ?? 5} onChange={(e) => setSlide({ scaleMax: Number(e.target.value) as 5 | 10 })}>
-                    <option value={5}>1 to 5</option>
-                    <option value={10}>1 to 10</option>
-                  </select>
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="label" htmlFor="lo">Low label</label>
-                    <input id="lo" className="input py-2" maxLength={40} value={slide.scaleLabels?.[0] ?? ''}
-                      onChange={(e) => setSlide({ scaleLabels: [e.target.value, slide.scaleLabels?.[1] ?? ''] })} />
-                  </div>
-                  <div>
-                    <label className="label" htmlFor="hi">High label</label>
-                    <input id="hi" className="input py-2" maxLength={40} value={slide.scaleLabels?.[1] ?? ''}
-                      onChange={(e) => setSlide({ scaleLabels: [slide.scaleLabels?.[0] ?? '', e.target.value] })} />
-                  </div>
-                </div>
-              </>
-            )}
-
-            {slide.type === 'type' && (
-              <div>
-                <ListEditor label="Accepted answers" items={slide.accepted ?? ['']} min={1} max={8}
-                  placeholder={(i) => (i === 0 ? 'Correct answer' : 'Another accepted spelling')}
-                  onChange={(accepted) => setSlide({ accepted })} />
-                <p className="mt-1.5 text-xs text-zinc-500">Matching ignores capitals, accents, spaces and punctuation.</p>
-              </div>
-            )}
-
-            {slide.type === 'image' && <ImagePicker url={slide.imageUrl ?? ''} onChange={(imageUrl) => setSlide({ imageUrl })} />}
-
-            {isChoice(slide.type) && (
-              <div>
-                <span className="label">Results chart</span>
-                <div className="grid grid-cols-2 gap-2">
-                  {(['bars', 'dots'] as const).map((c) => (
-                    <button key={c} onClick={() => setSlide({ chart: c })}
-                      className={`btn ${(slide.chart ?? 'bars') === c ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900' : 'btn-secondary'}`}>
-                      {c === 'bars' ? 'Bars' : 'Dots'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {slide.type === 'tf' && (
-              <div>
-                <span className="label">Correct answer</span>
-                <div className="grid grid-cols-2 gap-2">
-                  {['True', 'False'].map((t, i) => (
-                    <button key={t} onClick={() => setSlide({ correct: i })}
-                      className={`btn ${slide.correct === i ? 'bg-emerald-600 text-white' : 'btn-secondary'}`}>{slide.correct === i && <Check className="h-4 w-4" />}{t}</button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {slide.type === 'ynm' && <p className="rounded-xl bg-zinc-50 p-3 text-sm text-zinc-500 dark:bg-zinc-900">Students answer Yes, No or Maybe.</p>}
-
-            {isInteractive(slide.type) && (
-              <div>
-                <label className="label" htmlFor="timer">Timer</label>
-                <select id="timer" className="input" value={slide.timer} onChange={(e) => setSlide({ timer: Number(e.target.value) })}>
-                  {TIMER_CHOICES.map((t) => <option key={t} value={t}>{t ? `${t} seconds` : 'No timer (close manually)'}</option>)}
-                </select>
-                {isQuiz(slide.type) && (
-                  <label className="mt-3 flex cursor-pointer items-start gap-3 rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
-                    <input type="checkbox" className="mt-0.5 h-4 w-4 accent-zinc-900" checked={slide.speedBonus !== false}
-                      onChange={(e) => setSlide({ speedBonus: e.target.checked })} />
-                    <span className="text-sm">
-                      <span className="flex items-center gap-1 font-medium"><Zap className="h-3.5 w-3.5" /> More points for fast answers</span>
-                      <span className="block text-xs text-zinc-500">
-                        {slide.speedBonus !== false ? '1000 points for an instant answer, down to 500 at the end of the timer.' : 'Every correct answer gets 1000 points.'}
-                      </span>
-                    </span>
-                  </label>
-                )}
-              </div>
-            )}
-
-            {problems(slide).length > 0 && (
-              <ul className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-                {problems(slide).map((p) => <li key={p}>• {p}</li>)}
-              </ul>
-            )}
-          </aside>
-        )}
+        {/* Inspector */}
+        {slide && <Inspector slide={slide} setSlide={setSlide} />}
       </div>
+    </div>
+  );
+}
+
+function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Slide>) => void }) {
+  const issues = problems(slide);
+  return (
+    <aside className="shrink-0 overflow-y-auto border-t border-line bg-surface md:w-[320px] md:border-t-0 md:border-l">
+      <Section>
+        <Field label="Slide type" htmlFor="type">
+          <select id="type" className="input" value={slide.type} onChange={(e) => setSlide(changeType(slide, e.target.value as SlideType))}>
+            {TYPE_ORDER.map((t) => <option key={t} value={t}>{SLIDE_LABELS[t]}</option>)}
+          </select>
+        </Field>
+      </Section>
+
+      <Section>
+        <Field label={slide.type === 'heading' ? 'Title' : slide.type === 'image' ? 'Caption' : 'Question'} htmlFor="q">
+          <textarea
+            id="q" rows={3} maxLength={300} className="input resize-none"
+            placeholder={slide.type === 'heading' ? 'Section title' : slide.type === 'image' ? 'Optional, shown under the image' : 'What do you want to ask?'}
+            value={slide.question} onChange={(e) => setSlide({ question: e.target.value })}
+          />
+        </Field>
+        {slide.type === 'heading' && (
+          <Field label="Text" htmlFor="body">
+            <textarea id="body" rows={5} maxLength={1000} className="input resize-none" placeholder="Optional paragraph or bullet points"
+              value={slide.body ?? ''} onChange={(e) => setSlide({ body: e.target.value })} />
+          </Field>
+        )}
+        {slide.type === 'image' && <ImagePicker url={slide.imageUrl ?? ''} onChange={(imageUrl) => setSlide({ imageUrl })} />}
+      </Section>
+
+      {(slide.type === 'mcq' || slide.type === 'quiz') && (
+        <Section>
+          <ListEditor
+            label={slide.type === 'quiz' ? 'Options · tick the correct one' : 'Options'}
+            items={slide.options} min={2} max={8} placeholder={(i) => `Option ${i + 1}`}
+            marker={(i) =>
+              slide.type === 'quiz' ? (
+                <input type="radio" name="correct" aria-label={`Option ${letter(i)} is correct`} className="h-4 w-4 accent-[var(--cp-good)]"
+                  checked={slide.correct === i} onChange={() => setSlide({ correct: i })} />
+              ) : (
+                <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>{letter(i)}</span>
+              )
+            }
+            onChange={(options, removed) => {
+              const c = slide.correct ?? 0;
+              const correct = slide.type === 'quiz' && removed !== undefined ? (c === removed ? 0 : c > removed ? c - 1 : c) : slide.correct;
+              setSlide({ options, correct });
+            }}
+          />
+        </Section>
+      )}
+
+      {slide.type === 'tf' && (
+        <Section>
+          <Field label="Correct answer">
+            <Segmented label="Correct answer" value={slide.correct ?? 0} onChange={(correct) => setSlide({ correct })}
+              options={[{ value: 0, label: 'True' }, { value: 1, label: 'False' }]} />
+          </Field>
+        </Section>
+      )}
+
+      {slide.type === 'rank' && (
+        <Section>
+          <ListEditor label="Items to rank" items={slide.options} min={2} max={8} placeholder={(i) => `Item ${i + 1}`} onChange={(options) => setSlide({ options })} />
+        </Section>
+      )}
+
+      {slide.type === 'scale' && (
+        <Section>
+          <ListEditor label="Statements to rate" items={slide.options} min={1} max={6} placeholder={(i) => `Statement ${i + 1}`} onChange={(options) => setSlide({ options })} />
+          <Field label="Scale">
+            <Segmented label="Scale" value={slide.scaleMax ?? 5} onChange={(v) => setSlide({ scaleMax: v as 5 | 10 })}
+              options={[{ value: 5, label: '1 to 5' }, { value: 10, label: '1 to 10' }]} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Low label" htmlFor="lo">
+              <input id="lo" className="input" maxLength={40} value={slide.scaleLabels?.[0] ?? ''}
+                onChange={(e) => setSlide({ scaleLabels: [e.target.value, slide.scaleLabels?.[1] ?? ''] })} />
+            </Field>
+            <Field label="High label" htmlFor="hi">
+              <input id="hi" className="input" maxLength={40} value={slide.scaleLabels?.[1] ?? ''}
+                onChange={(e) => setSlide({ scaleLabels: [slide.scaleLabels?.[0] ?? '', e.target.value] })} />
+            </Field>
+          </div>
+        </Section>
+      )}
+
+      {slide.type === 'type' && (
+        <Section>
+          <ListEditor label="Accepted answers" items={slide.accepted ?? ['']} min={1} max={8}
+            placeholder={(i) => (i === 0 ? 'Correct answer' : 'Another accepted spelling')} onChange={(accepted) => setSlide({ accepted })} />
+          <p className="text-[12px] leading-snug text-ink-3">Capitals, accents, spaces and punctuation are ignored when matching.</p>
+        </Section>
+      )}
+
+      {slide.type === 'ynm' && (
+        <Section>
+          <p className="t-footnote">Students answer Yes, No or Maybe.</p>
+        </Section>
+      )}
+
+      {isInteractive(slide.type) && (
+        <Section title="Presentation">
+          {isChoice(slide.type) && (
+            <Field label="Results chart">
+              <Segmented label="Results chart" value={slide.chart ?? 'bars'} onChange={(chart) => setSlide({ chart })}
+                options={[{ value: 'bars', label: 'Bars' }, { value: 'dots', label: 'Dots' }]} />
+            </Field>
+          )}
+          <Field label="Timer" hint={slide.timer ? 'Voting closes automatically.' : 'You close voting yourself.'}>
+            <Segmented label="Timer" value={slide.timer} onChange={(timer) => setSlide({ timer })}
+              options={[{ value: 0, label: 'Off' }, { value: 10, label: '10 s' }, { value: 20, label: '20 s' }, { value: 30, label: '30 s' }, { value: 60, label: '60 s' }]} />
+          </Field>
+          {isQuiz(slide.type) && (
+            <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
+              <div>
+                <p className="flex items-center gap-1.5 text-[14px] font-medium"><Zap className="h-3.5 w-3.5" /> More points for fast answers</p>
+                <p className="mt-1 text-[12px] leading-snug text-ink-2">
+                  {slide.speedBonus !== false ? '1000 points for an instant answer, down to 500 at the end of the timer.' : 'Every correct answer gets 1000 points.'}
+                </p>
+              </div>
+              <Switch label="More points for fast answers" checked={slide.speedBonus !== false} onChange={(speedBonus) => setSlide({ speedBonus })} />
+            </div>
+          )}
+        </Section>
+      )}
+
+      {issues.length > 0 && (
+        <Section>
+          <ul className="space-y-1 rounded-xl bg-warn-soft p-3.5 text-[13px] text-warn">
+            {issues.map((p) => <li key={p}>{p}</li>)}
+          </ul>
+        </Section>
+      )}
+    </aside>
+  );
+}
+
+function Section({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <div className="space-y-4 border-b border-line p-5 last:border-b-0">
+      {title && <p className="eyebrow">{title}</p>}
+      {children}
+    </div>
+  );
+}
+
+function ListEditor({
+  label, items, min, max, placeholder, onChange, marker,
+}: {
+  label: string;
+  items: string[];
+  min: number;
+  max: number;
+  placeholder: (i: number) => string;
+  onChange: (items: string[], removedIndex?: number) => void;
+  marker?: (i: number) => ReactNode;
+}) {
+  return (
+    <div>
+      <span className="label">{label}</span>
+      <div className="space-y-2">
+        {items.map((o, i) => (
+          <div key={i} className="flex items-center gap-2">
+            {marker?.(i)}
+            <input className="input" maxLength={120} placeholder={placeholder(i)} value={o}
+              onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
+            <button className="btn-ghost btn-sm btn-icon w-8 text-ink-3" disabled={items.length <= min} aria-label={`Remove line ${i + 1}`}
+              onClick={() => onChange(items.filter((_, j) => j !== i), i)}><X className="h-4 w-4" /></button>
+          </div>
+        ))}
+      </div>
+      {items.length < max && (
+        <button className="btn-ghost btn-sm mt-2 -ml-2" onClick={() => onChange([...items, ''])}><Plus className="h-4 w-4" /> Add</button>
+      )}
     </div>
   );
 }
@@ -541,16 +517,92 @@ function ImagePicker({ url, onChange }: { url: string; onChange: (url: string) =
   return (
     <div className="space-y-3">
       <span className="label">Image</span>
-      <label className="btn-secondary w-full cursor-pointer">
-        {busy ? 'Processing…' : url ? 'Replace image' : 'Upload image'}
+      <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface-2 text-[13px] text-ink-2 transition-colors hover:bg-surface-3">
+        <ImagePlus className="h-5 w-5" />
+        {busy ? 'Processing…' : url ? 'Replace image' : 'Upload an image'}
         <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
       </label>
       <div className="flex gap-2">
-        <input className="input py-2" placeholder="…or paste an https:// image link" value={link} onChange={(e) => setLink(e.target.value)} />
+        <div className="relative flex-1">
+          <Link2 className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-ink-3" />
+          <input className="input pl-9" placeholder="or paste an https:// link" value={link} onChange={(e) => setLink(e.target.value)} />
+        </div>
         <button className="btn-secondary" disabled={!/^https:\/\/\S+$/.test(link)} onClick={() => onChange(link)}>Use</button>
       </div>
-      {url && <button className="btn-ghost px-2 text-red-600" onClick={() => { onChange(''); setLink(''); }}>Remove image</button>}
-      {err && <p className="text-sm text-red-600">{err}</p>}
+      {url && <button className="btn-ghost btn-sm -ml-2 text-bad" onClick={() => { onChange(''); setLink(''); }}>Remove image</button>}
+      {err && <p className="text-[13px] text-bad">{err}</p>}
     </div>
+  );
+}
+
+/** Full-size preview of a slide inside the editor canvas. */
+function SlidePreview({ slide }: { slide: Slide }) {
+  if (slide.type === 'heading')
+    return (
+      <div>
+        <h2 className="text-[clamp(1.5rem,3.5vw,2.75rem)] font-semibold leading-[1.1] tracking-[-0.02em] text-balance">{slide.question || <span className="text-ink-3">Title</span>}</h2>
+        {slide.body && <p className="mt-5 max-w-2xl whitespace-pre-line text-[clamp(.9rem,1.6vw,1.25rem)] leading-relaxed text-ink-2">{slide.body}</p>}
+      </div>
+    );
+  if (slide.type === 'image')
+    return slide.imageUrl ? (
+      <figure className="flex h-full flex-col items-center justify-center gap-3">
+        <img src={slide.imageUrl} alt={slide.question || 'Slide image'} className="max-h-[85%] max-w-full rounded-lg object-contain" />
+        {slide.question && <figcaption className="text-center text-ink-2">{slide.question}</figcaption>}
+      </figure>
+    ) : (
+      <p className="text-center text-ink-3">Add an image in the panel on the right</p>
+    );
+  const Icon = SLIDE_ICONS[slide.type];
+  return (
+    <>
+      <p className="eyebrow mb-3 flex items-center gap-1.5"><Icon className="h-3 w-3" /> {isQuiz(slide.type) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
+      <h2 className="mb-6 text-[clamp(1.25rem,2.8vw,2.25rem)] font-semibold leading-[1.15] tracking-[-0.02em] text-balance">{slide.question || <span className="text-ink-3">Your question</span>}</h2>
+      {slide.type === 'type' ? (
+        <div className="rounded-xl border border-dashed border-line-strong p-5 text-center text-ink-3">Students type their answer on their phone</div>
+      ) : slide.type === 'scale' ? (
+        <div className="space-y-3">
+          {slide.options.map((o, i) => (
+            <div key={i} className="flex items-center justify-between gap-4 rounded-lg bg-surface-2 px-4 py-2.5">
+              <span className="text-[15px] font-medium">{o || <span className="text-ink-3">Statement {i + 1}</span>}</span>
+              <span className="num text-[13px] text-ink-3">1 – {slide.scaleMax ?? 5}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={`grid gap-2.5 ${slide.type === 'rank' ? '' : 'sm:grid-cols-2'}`}>
+          {slide.options.map((o, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-xl bg-surface-2 px-3.5 py-3">
+              <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-md text-[13px] font-semibold text-white" style={{ background: OPTION_COLORS[i % 8] }}>
+                {slide.type === 'rank' ? i + 1 : letter(i)}
+              </span>
+              <span className="truncate text-[15px] font-medium">{o || <span className="text-ink-3">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
+              {(slide.type === 'quiz' || slide.type === 'tf') && slide.correct === i && <Check className="ml-auto h-4 w-4 text-good" strokeWidth={2.5} />}
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Filmstrip thumbnail: enough to recognise the slide, drawn with CSS rather than scaled HTML. */
+function SlideMini({ slide }: { slide: Slide }) {
+  const Icon = SLIDE_ICONS[slide.type];
+  const rows = slide.type === 'image' ? 0 : slide.type === 'type' ? 1 : Math.min(slide.options.length, 4);
+  return (
+    <span className="flex h-full flex-col p-2.5">
+      <span className="flex items-center gap-1 text-[8px] font-semibold uppercase tracking-wider text-ink-3"><Icon className="h-2.5 w-2.5" />{SLIDE_LABELS[slide.type]}</span>
+      <span className="mt-1 line-clamp-2 text-[10.5px] leading-tight font-semibold tracking-tight text-ink">{slide.question || <span className="text-ink-3">Untitled</span>}</span>
+      <span className="mt-auto flex flex-col gap-[3px]">
+        {slide.type === 'image' && <span className="h-6 w-full rounded-sm bg-surface-3" />}
+        {Array.from({ length: rows }, (_, i) => (
+          <span key={i} className="flex items-center gap-1">
+            {slide.type !== 'type' && slide.type !== 'scale' && <span className="h-1.5 w-1.5 rounded-sm" style={{ background: OPTION_COLORS[i % 8] }} />}
+            <span className="h-1.5 flex-1 rounded-sm bg-surface-3" style={{ width: `${70 - i * 12}%` }} />
+          </span>
+        ))}
+      </span>
+    </span>
   );
 }

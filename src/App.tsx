@@ -7,6 +7,7 @@ import Editor from './pages/Editor';
 import Present from './pages/Present';
 import Join from './pages/Join';
 import Results from './pages/Results';
+import { DialogProvider } from './components/ui';
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const [state, setState] = useState<'loading' | 'in' | 'out'>('loading');
@@ -16,13 +17,14 @@ function RequireAuth({ children }: { children: ReactNode }) {
       .then((r) => setState(r.authed ? 'in' : 'out'))
       .catch(() => setState('out'));
   }, []);
-  if (state === 'loading') return <div className="grid h-full place-items-center text-zinc-400">Loading…</div>;
+  if (state === 'loading') return <div className="grid h-full place-items-center text-ink-3">Loading…</div>;
   if (state === 'out') return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   return <>{children}</>;
 }
 
 export default function App() {
   return (
+    <DialogProvider>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/join" element={<Join />} />
@@ -33,5 +35,6 @@ export default function App() {
       <Route path="/results/:sessionId" element={<RequireAuth><Results /></RequireAuth>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
+    </DialogProvider>
   );
 }
