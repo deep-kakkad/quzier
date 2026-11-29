@@ -5,9 +5,13 @@ import type { Db } from './db.ts';
 import type { LiveManager } from './live.ts';
 import { checkPassword, clearCookie, isAuthed, issueCookie, issueSocketToken, requireAuth } from './auth.ts';
 import { rank } from './scoring.ts';
+import { aggregate } from '../shared/answers.ts';
 import {
+  MAX_IMAGE_CHARS,
   isInteractive,
   isQuiz,
+  type AnswerValue,
+  type Folder,
   type Presentation,
   type PresentationSummary,
   type SessionResults,
@@ -16,11 +20,13 @@ import {
   type SlideType,
 } from '../shared/types.ts';
 
-const TYPES: SlideType[] = ['mcq', 'ynm', 'quiz', 'tf', 'heading'];
+const TYPES: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'quiz', 'tf', 'type', 'heading', 'image'];
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d == null ? null : String(d));
+const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
+const isImageUrl = (u: string) => /^https:\/\/\S+$/.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u);
 
 /** Validates and normalises slides coming from the editor. */
-function cleanSlides(input: unknown): Slide[] | null {
+export function cleanSlides(input: unknown): Slide[] | null {
   if (!Array.isArray(input) || input.length > 200) return null;
   const out: Slide[] = [];
   for (const raw of input) {
@@ -28,24 +34,38 @@ function cleanSlides(input: unknown): Slide[] | null {
     const r = raw as Record<string, unknown>;
     const type = r.type as SlideType;
     if (!TYPES.includes(type)) return null;
-    const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
-    let options = Array.isArray(r.options) ? r.options.map((o) => str(o, 120)) : [];
+    let options = Array.isArray(r.options) ? r.options.map((o) => clean(o, 120)) : [];
     if (type === 'ynm') options = ['Yes', 'No', 'Maybe'];
-    if (type === 'tf') options = ['True', 'False'];
-    if (type === 'heading') options = [];
-    if (type === 'mcq' || type === 'quiz') options = options.slice(0, 8);
+    else if (type === 'tf') options = ['True', 'False'];
+    else if (type === 'heading' || type === 'image' || type === 'type') options = [];
+    else if (type === 'scale') options = options.slice(0, 6);
+    else options = options.slice(0, 8);
     const slide: Slide = {
       id: typeof r.id === 'string' && r.id.length <= 64 ? r.id : crypto.randomUUID(),
       type,
-      question: str(r.question, 300),
+      question: clean(r.question, 300),
       options,
-      timer: [0, 10, 20, 30, 60].includes(Number(r.timer)) ? Number(r.timer) : 0,
+      timer: isInteractive(type) && [0, 10, 20, 30, 60].includes(Number(r.timer)) ? Number(r.timer) : 0,
     };
-    if (type === 'heading') slide.body = str(r.body, 1000);
-    if (isQuiz(type)) {
+    if (type === 'heading') slide.body = clean(r.body, 1000);
+    if (type === 'quiz' || type === 'tf') {
       const c = Number(r.correct);
       slide.correct = Number.isInteger(c) && c >= 0 && c < options.length ? c : 0;
     }
+    if (type === 'type') {
+      const acc = Array.isArray(r.accepted) ? r.accepted.map((a) => clean(a, 60)) : [];
+      slide.accepted = (acc.length ? acc : ['']).slice(0, 8);
+    }
+    if (type === 'scale') {
+      slide.scaleMax = Number(r.scaleMax) === 10 ? 10 : 5;
+      const l = Array.isArray(r.scaleLabels) ? r.scaleLabels : [];
+      slide.scaleLabels = [clean(l[0], 40), clean(l[1], 40)];
+    }
+    if (type === 'image') {
+      const u = clean(r.imageUrl, MAX_IMAGE_CHARS);
+      slide.imageUrl = isImageUrl(u) ? u : '';
+    }
+    if (type === 'mcq' || type === 'ynm' || type === 'quiz' || type === 'tf') slide.chart = r.chart === 'dots' ? 'dots' : 'bars';
     out.push(slide);
   }
   return out;
@@ -53,7 +73,7 @@ function cleanSlides(input: unknown): Slide[] | null {
 
 export function apiRouter(db: Db, live: LiveManager) {
   const r = express.Router();
-  r.use(express.json({ limit: '1mb' }));
+  r.use(express.json({ limit: '12mb' })); // decks can hold uploaded images
 
   // ----- Auth -----
   const attempts = new Map<string, { n: number; until: number }>();
@@ -90,14 +110,15 @@ export function apiRouter(db: Db, live: LiveManager) {
 
   // ----- Presentations -----
   r.get('/presentations', async (_req, res) => {
-    const rows = await db.query<{ id: string; title: string; slide_count: number; updated_at: Date; session_count: number }>(
-      `SELECT p.id, p.title, jsonb_array_length(p.slides)::int AS slide_count, p.updated_at,
+    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slide_count: number; updated_at: Date; session_count: number }>(
+      `SELECT p.id, p.title, p.folder_id, jsonb_array_length(p.slides)::int AS slide_count, p.updated_at,
               (SELECT count(*)::int FROM sessions s WHERE s.presentation_id = p.id) AS session_count
        FROM presentations p ORDER BY p.updated_at DESC`,
     );
     const out: PresentationSummary[] = rows.map((x) => ({
       id: x.id,
       title: x.title,
+      folderId: x.folder_id,
       slideCount: x.slide_count,
       updatedAt: iso(x.updated_at)!,
       sessionCount: x.session_count,
@@ -109,18 +130,76 @@ export function apiRouter(db: Db, live: LiveManager) {
     const id = crypto.randomUUID();
     const title = (typeof req.body?.title === 'string' && req.body.title.trim().slice(0, 120)) || 'Untitled presentation';
     const slides = cleanSlides(req.body?.slides ?? []) ?? [];
-    await db.query('INSERT INTO presentations (id, title, slides) VALUES ($1, $2, $3::jsonb)', [id, title, JSON.stringify(slides)]);
+    const folderId = typeof req.body?.folderId === 'string' ? req.body.folderId : null;
+    await db.query(
+      `INSERT INTO presentations (id, title, slides, folder_id)
+       VALUES ($1, $2, $3::jsonb, (SELECT id FROM folders WHERE id = $4))`,
+      [id, title, JSON.stringify(slides), folderId],
+    );
     res.status(201).json({ id });
   });
 
-  r.get('/presentations/:id', async (req, res) => {
-    const rows = await db.query<{ id: string; title: string; slides: Slide[]; updated_at: Date }>(
-      'SELECT id, title, slides, updated_at FROM presentations WHERE id = $1',
+  r.post('/presentations/:id/duplicate', async (req, res) => {
+    const rows = await db.query<{ title: string; slides: Slide[]; folder_id: string | null }>(
+      'SELECT title, slides, folder_id FROM presentations WHERE id = $1',
       [req.params.id],
     );
     const p = rows[0];
     if (!p) return res.status(404).json({ error: 'Not found' });
-    const out: Presentation = { id: p.id, title: p.title, slides: p.slides, updatedAt: iso(p.updated_at)! };
+    const id = crypto.randomUUID();
+    const slides = p.slides.map((sl) => ({ ...sl, id: crypto.randomUUID() }));
+    await db.query('INSERT INTO presentations (id, title, slides, folder_id) VALUES ($1, $2, $3::jsonb, $4)', [
+      id,
+      `${p.title} (copy)`.slice(0, 120),
+      JSON.stringify(slides),
+      p.folder_id,
+    ]);
+    res.status(201).json({ id });
+  });
+
+  r.patch('/presentations/:id', async (req, res) => {
+    // Move to a folder (null = no folder).
+    const folderId = req.body?.folderId;
+    if (folderId !== null && typeof folderId !== 'string') return res.status(400).json({ error: 'folderId required' });
+    const rows = await db.query(
+      `UPDATE presentations SET folder_id = (SELECT id FROM folders WHERE id = $2) WHERE id = $1 RETURNING id`,
+      [req.params.id, folderId],
+    );
+    if (!rows.length) return res.status(404).json({ error: 'Not found' });
+    res.json({ ok: true });
+  });
+
+  // ----- Folders -----
+  r.get('/folders', async (_req, res) => {
+    res.json(await db.query<Folder>('SELECT id, name FROM folders ORDER BY lower(name)'));
+  });
+  r.post('/folders', async (req, res) => {
+    const name = clean(req.body?.name, 60).trim();
+    if (!name) return res.status(400).json({ error: 'Name required' });
+    const id = crypto.randomUUID();
+    await db.query('INSERT INTO folders (id, name) VALUES ($1, $2)', [id, name]);
+    res.status(201).json({ id, name });
+  });
+  r.patch('/folders/:id', async (req, res) => {
+    const name = clean(req.body?.name, 60).trim();
+    if (!name) return res.status(400).json({ error: 'Name required' });
+    await db.query('UPDATE folders SET name = $2 WHERE id = $1', [req.params.id, name]);
+    res.json({ ok: true });
+  });
+  r.delete('/folders/:id', async (req, res) => {
+    // Presentations inside move back to "All" (folder_id ON DELETE SET NULL).
+    await db.query('DELETE FROM folders WHERE id = $1', [req.params.id]);
+    res.json({ ok: true });
+  });
+
+  r.get('/presentations/:id', async (req, res) => {
+    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slides: Slide[]; updated_at: Date }>(
+      'SELECT id, title, folder_id, slides, updated_at FROM presentations WHERE id = $1',
+      [req.params.id],
+    );
+    const p = rows[0];
+    if (!p) return res.status(404).json({ error: 'Not found' });
+    const out: Presentation = { id: p.id, title: p.title, folderId: p.folder_id, slides: p.slides, updatedAt: iso(p.updated_at)! };
     res.json(out);
   });
 
@@ -177,14 +256,25 @@ export function apiRouter(db: Db, live: LiveManager) {
     res.json(out);
   });
 
+  r.get('/sessions/:id/image/:slideId', async (req, res) => {
+    const rows = await db.query<{ url: string | null }>(
+      `SELECT sl->>'imageUrl' AS url FROM sessions, jsonb_array_elements(slides) sl
+       WHERE sessions.id = $1 AND sl->>'id' = $2`,
+      [req.params.id, req.params.slideId],
+    );
+    const m = /^data:(image\/[a-z+]+);base64,(.+)$/.exec(rows[0]?.url ?? '');
+    if (!m) return res.status(404).json({ error: 'Not found' });
+    res.set('Cache-Control', 'private, max-age=86400').type(m[1]).send(Buffer.from(m[2], 'base64'));
+  });
+
   r.delete('/sessions/:id', async (req, res) => {
     await db.query('DELETE FROM sessions WHERE id = $1', [req.params.id]);
     res.json({ ok: true });
   });
 
   r.get('/sessions/:id/results', async (req, res) => {
-    const rows = await db.query<{ id: string; title: string; slides: Slide[]; started_at: Date; ended_at: Date | null }>(
-      'SELECT id, title, slides, started_at, ended_at FROM sessions WHERE id = $1',
+    const rows = await db.query<{ id: string; title: string; slides: Slide[]; state: { hiddenText?: Record<string, string[]> } | null; started_at: Date; ended_at: Date | null }>(
+      'SELECT id, title, slides, state, started_at, ended_at FROM sessions WHERE id = $1',
       [req.params.id],
     );
     const s = rows[0];
@@ -193,18 +283,17 @@ export function apiRouter(db: Db, live: LiveManager) {
       'SELECT id, nickname, score FROM participants WHERE session_id = $1 AND NOT kicked',
       [s.id],
     );
-    const resp = await db.query<{ slide_id: string; participant_id: string; value: number; is_correct: boolean | null; answered_ms: number }>(
+    const resp = await db.query<{ slide_id: string; participant_id: string; value: AnswerValue; is_correct: boolean | null; answered_ms: number }>(
       'SELECT slide_id, participant_id, value, is_correct, answered_ms FROM responses WHERE session_id = $1',
       [s.id],
     );
+    const hidden = (s.state?.hiddenText ?? {}) as Record<string, string[]>;
     const questions = s.slides.filter((sl) => isInteractive(sl.type)).map((sl) => {
       const rs = resp.filter((x) => x.slide_id === sl.id);
-      const tally = sl.options.map(() => 0);
-      for (const x of rs) if (tally[Number(x.value)] !== undefined) tally[Number(x.value)]++;
       const quiz = isQuiz(sl.type);
       return {
         slideId: sl.id,
-        tally,
+        result: aggregate(sl, rs.map((x) => x.value), hidden[sl.id] ?? []),
         responses: rs.length,
         correctPct: quiz && rs.length ? Math.round((100 * rs.filter((x) => x.is_correct).length) / rs.length) : quiz ? 0 : null,
         avgMs: rs.length ? Math.round(rs.reduce((a, x) => a + x.answered_ms, 0) / rs.length) : null,
@@ -221,6 +310,14 @@ export function apiRouter(db: Db, live: LiveManager) {
         answered: mine.length,
       };
     });
+    const qa = await db.query<{ text: string; votes: number; answered: boolean; author: string }>(
+      `SELECT q.text, q.answered, p.nickname AS author,
+              (SELECT count(*)::int FROM qa_votes v WHERE v.question_id = q.id) AS votes
+       FROM qa_questions q JOIN participants p ON p.id = q.participant_id
+       WHERE q.session_id = $1 AND NOT q.hidden
+       ORDER BY votes DESC, q.created_at`,
+      [s.id],
+    );
     const out: SessionResults = {
       id: s.id,
       title: s.title,
@@ -229,6 +326,7 @@ export function apiRouter(db: Db, live: LiveManager) {
       slides: s.slides,
       questions,
       students,
+      qa,
     };
     res.json(out);
   });

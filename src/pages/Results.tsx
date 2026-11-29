@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../lib/api';
-import BarChart from '../components/BarChart';
-import { SLIDE_LABELS, isQuiz, type SessionResults } from '../../shared/types';
+import ResultView from '../components/ResultView';
+import { SLIDE_LABELS, type SessionResults } from '../../shared/types';
 
 export default function Results() {
   const { sessionId } = useParams();
@@ -64,12 +64,32 @@ export default function Results() {
                       {q.avgMs !== null && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600 dark:bg-slate-800 dark:text-slate-300">avg {(q.avgMs / 1000).toFixed(1)}s</span>}
                     </div>
                   </div>
-                  <BarChart options={s.options} counts={q.tally} correct={isQuiz(s.type) ? s.correct : undefined} />
+                  <ResultView slide={s} result={q.result} />
                 </div>
               );
             })}
           </div>
         </section>
+
+        {data.qa.length > 0 && (
+          <section>
+            <h2 className="mb-3 text-lg font-bold">Questions from students</h2>
+            <ul className="card divide-y divide-slate-100 dark:divide-slate-800">
+              {data.qa.map((q, i) => (
+                <li key={i} className="flex items-start gap-4 px-5 py-3 text-sm">
+                  <span className="w-10 shrink-0 rounded-lg bg-slate-100 py-1 text-center font-bold tabular-nums dark:bg-slate-800">▲ {q.votes}</span>
+                  <span className="flex-1">
+                    {q.text}
+                    <span className="mt-0.5 block text-xs text-slate-500">
+                      {q.author}
+                      {q.answered && ' · answered'}
+                    </span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {data.students.length > 0 && (
           <section>

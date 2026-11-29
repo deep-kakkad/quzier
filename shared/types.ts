@@ -1,25 +1,52 @@
 // Types shared by the server and the browser.
 
-export type SlideType = 'mcq' | 'ynm' | 'quiz' | 'tf' | 'heading';
+export type SlideType =
+  | 'mcq' // poll: pick one option
+  | 'ynm' // poll: Yes / No / Maybe
+  | 'scale' // poll: rate statements 1–5 or 1–10
+  | 'rank' // poll: put items in order
+  | 'quiz' // scored: one correct option
+  | 'tf' // scored: true / false
+  | 'type' // scored: type the answer
+  | 'heading' // content: title + text
+  | 'image'; // content: image + caption
+
+export type ChartStyle = 'bars' | 'dots';
 
 export interface Slide {
   id: string;
   type: SlideType;
-  /** Question text, or the title for heading slides. */
+  /** Question text; title for heading slides; caption for image slides. */
   question: string;
   /** Body text for heading slides. */
   body?: string;
-  /** Answer options. Fixed for ynm (Yes/No/Maybe) and tf (True/False). */
+  /** Answer options (mcq/quiz), statements (scale) or items (rank). Fixed for ynm and tf. */
   options: string[];
   /** Index of the correct option (quiz and tf only). */
   correct?: number;
+  /** Accepted answers for 'type' slides. Matching ignores case, accents, spaces and punctuation. */
+  accepted?: string[];
+  /** Highest rating for 'scale' slides (lowest is 1). */
+  scaleMax?: 5 | 10;
+  /** Labels for the low and high end of a 'scale' slide, e.g. ["Disagree", "Agree"]. */
+  scaleLabels?: [string, string];
+  /** Image for 'image' slides: an https URL or a data: URL uploaded from the editor. */
+  imageUrl?: string;
+  /** Result chart for choice slides. */
+  chart?: ChartStyle;
   /** Seconds before voting closes automatically. 0 = no timer. */
   timer: number;
+}
+
+export interface Folder {
+  id: string;
+  name: string;
 }
 
 export interface Presentation {
   id: string;
   title: string;
+  folderId: string | null;
   slides: Slide[];
   updatedAt: string;
 }
@@ -27,6 +54,7 @@ export interface Presentation {
 export interface PresentationSummary {
   id: string;
   title: string;
+  folderId: string | null;
   slideCount: number;
   updatedAt: string;
   sessionCount: number;
@@ -35,29 +63,63 @@ export interface PresentationSummary {
 export const SLIDE_LABELS: Record<SlideType, string> = {
   mcq: 'Multiple choice',
   ynm: 'Yes / No / Maybe',
+  scale: 'Rating scale',
+  rank: 'Ranking',
   quiz: 'Quiz',
   tf: 'True / False',
+  type: 'Type the answer',
   heading: 'Heading',
+  image: 'Image',
 };
 
-export const isInteractive = (t: SlideType) => t !== 'heading';
-export const isQuiz = (t: SlideType) => t === 'quiz' || t === 'tf';
+export const isInteractive = (t: SlideType) => t !== 'heading' && t !== 'image';
+export const isQuiz = (t: SlideType) => t === 'quiz' || t === 'tf' || t === 'type';
+/** Slides answered by picking one option, shown as bars or dots. */
+export const isChoice = (t: SlideType) => t === 'mcq' || t === 'ynm' || t === 'quiz' || t === 'tf';
 
 export const TIMER_CHOICES = [0, 10, 20, 30, 60];
+export const MAX_IMAGE_CHARS = 1_500_000; // ~1.1 MB image as a data URL
 
 export function newSlide(type: SlideType, id: string): Slide {
   switch (type) {
     case 'mcq':
-      return { id, type, question: '', options: ['', ''], timer: 0 };
+      return { id, type, question: '', options: ['', ''], timer: 0, chart: 'bars' };
     case 'ynm':
-      return { id, type, question: '', options: ['Yes', 'No', 'Maybe'], timer: 0 };
+      return { id, type, question: '', options: ['Yes', 'No', 'Maybe'], timer: 0, chart: 'bars' };
+    case 'scale':
+      return { id, type, question: '', options: [''], scaleMax: 5, scaleLabels: ['Strongly disagree', 'Strongly agree'], timer: 0 };
+    case 'rank':
+      return { id, type, question: '', options: ['', '', ''], timer: 0 };
     case 'quiz':
-      return { id, type, question: '', options: ['', '', '', ''], correct: 0, timer: 20 };
+      return { id, type, question: '', options: ['', '', '', ''], correct: 0, timer: 20, chart: 'bars' };
     case 'tf':
-      return { id, type, question: '', options: ['True', 'False'], correct: 0, timer: 20 };
+      return { id, type, question: '', options: ['True', 'False'], correct: 0, timer: 20, chart: 'bars' };
+    case 'type':
+      return { id, type, question: '', options: [], accepted: [''], timer: 30 };
     case 'heading':
       return { id, type, question: '', body: '', options: [], timer: 0 };
+    case 'image':
+      return { id, type, question: '', options: [], imageUrl: '', timer: 0 };
   }
+}
+
+// ---------- Answers and results ----------
+
+/** What a student submits: an option index (choice), ratings (scale), an order (rank) or text (type). */
+export type AnswerValue = number | number[] | string;
+
+export type SlideResult =
+  | { kind: 'choice'; counts: number[] }
+  | { kind: 'scale'; max: number; averages: (number | null)[]; dist: number[][] }
+  | { kind: 'rank'; avgRank: (number | null)[]; order: number[] }
+  | { kind: 'text'; correctCount: number; total: number; groups: TextGroup[] };
+
+export interface TextGroup {
+  key: string; // normalised text
+  text: string; // most common spelling
+  count: number;
+  correct: boolean;
+  hidden: boolean;
 }
 
 // ---------- Live session views ----------
@@ -78,6 +140,9 @@ export interface PublicSlide {
   question: string;
   body?: string;
   options: string[];
+  scaleMax?: number;
+  scaleLabels?: [string, string];
+  imageUrl?: string;
   timer: number;
 }
 
@@ -86,6 +151,22 @@ export interface RankEntry {
   nickname: string;
   score: number;
   rank: number;
+}
+
+export const REACTIONS = ['👍', '❤️', '😂', '😮'] as const;
+export type Reaction = (typeof REACTIONS)[number];
+
+export interface QaQuestion {
+  id: string;
+  text: string;
+  votes: number;
+  answered: boolean;
+  /** Host view only. */
+  hidden?: boolean;
+  author?: string;
+  /** Player view only. */
+  mine?: boolean;
+  voted?: boolean;
 }
 
 export interface HostView {
@@ -100,10 +181,14 @@ export interface HostView {
   timerEndsAt: number | null;
   participants: { id: string; nickname: string; connected: boolean; score: number }[];
   answered: number;
-  /** Votes per option. Only present once revealed. */
-  tally: number[] | null;
+  /** Aggregated answers. Only present once revealed. */
+  result: SlideResult | null;
   leaderboard: RankEntry[] | null;
   hasQuiz: boolean;
+  /** Students who pressed "I'm confused" on the current slide. */
+  confused: number;
+  qa: QaQuestion[];
+  qaOpen: boolean;
 }
 
 export interface PlayerView {
@@ -114,12 +199,14 @@ export interface PlayerView {
   slide: PublicSlide | null;
   serverNow: number;
   timerEndsAt: number | null;
-  /** The option index this student chose on the current slide, if any. */
-  myAnswer: number | null;
+  /** This student's answer on the current slide, if any. */
+  myAnswer: AnswerValue | null;
   /** Filled in after reveal on quiz slides. */
-  result: { correct: boolean; points: number; correctIndex: number } | null;
+  result: { correct: boolean; points: number; correctIndex?: number; accepted?: string[] } | null;
   me: { nickname: string; score: number; rank: number | null };
   podium: RankEntry[] | null;
+  confused: boolean;
+  qa: QaQuestion[];
 }
 
 export interface JoinOk {
@@ -151,7 +238,7 @@ export interface SessionResults {
   slides: Slide[];
   questions: {
     slideId: string;
-    tally: number[];
+    result: SlideResult;
     responses: number;
     correctPct: number | null;
     avgMs: number | null;
@@ -164,4 +251,5 @@ export interface SessionResults {
     correct: number;
     answered: number;
   }[];
+  qa: { text: string; votes: number; answered: boolean; author: string }[];
 }

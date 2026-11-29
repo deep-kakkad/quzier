@@ -3,14 +3,14 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import { connectSocket } from '../lib/socket';
 import { api } from '../lib/api';
-import BarChart from '../components/BarChart';
+import ResultView from '../components/ResultView';
 import QR from '../components/QR';
 import TimerRing from '../components/TimerRing';
 import Logo from '../components/Logo';
 import { OPTION_COLORS, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { useCountdown } from '../lib/hooks';
-import { isInteractive, isQuiz, type HostView, type RankEntry } from '../../shared/types';
+import { isInteractive, isQuiz, type HostView, type QaQuestion, type RankEntry } from '../../shared/types';
 
 const fmtCode = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
 
@@ -20,6 +20,7 @@ export default function Present() {
   const [view, setView] = useState<HostView | null>(null);
   const [error, setError] = useState('');
   const [online, setOnline] = useState(true);
+  const [floaters, setFloaters] = useState<{ id: string; emoji: string; x: number }[]>([]);
   const sock = useRef<Socket | null>(null);
 
   useEffect(() => {
@@ -50,6 +51,11 @@ export default function Present() {
     });
     s.on('disconnect', () => setOnline(false));
     s.on('host:view', (v: HostView) => setView(v));
+    s.on('host:reaction', (r: { emoji: string; id: string }) => {
+      const f = { ...r, x: 8 + Math.random() * 74 };
+      setFloaters((list) => [...list.slice(-30), f]);
+      setTimeout(() => setFloaters((list) => list.filter((x) => x.id !== f.id)), 2600);
+    });
   }
 
   const act = (action: string, extra: Record<string, unknown> = {}) => sock.current?.emit('host:action', { action, ...extra });
@@ -85,11 +91,20 @@ export default function Present() {
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="relative min-h-0 flex-1 overflow-y-auto">
         {view.phase === 'lobby' && <Lobby view={view} joinUrl={joinUrl} joinHost={joinHost} onKick={(id) => act('kick', { participantId: id })} />}
-        {view.slide && (view.phase === 'open' || view.phase === 'closed' || view.phase === 'revealed') && <SlideStage view={view} />}
+        {view.slide && (view.phase === 'open' || view.phase === 'closed' || view.phase === 'revealed') && <SlideStage view={view} act={act} />}
         {view.phase === 'leaderboard' && view.leaderboard && <Leaderboard entries={view.leaderboard} />}
         {view.phase === 'podium' && view.leaderboard && <Podium entries={view.leaderboard.slice(0, 3)} />}
+        {view.qaOpen && view.phase !== 'ended' && <QaPanel qa={view.qa} act={act} />}
+        {/* Live emoji reactions float up the screen. */}
+        <div className="pointer-events-none fixed inset-0 z-40 overflow-hidden" aria-hidden>
+          {floaters.map((f) => (
+            <span key={f.id} className="absolute bottom-24 text-5xl" style={{ left: `${f.x}%`, animation: 'floatUp 2.6s ease-out forwards' }}>
+              {f.emoji}
+            </span>
+          ))}
+        </div>
         {view.phase === 'ended' && (
           <div className="grid h-full place-items-center p-8 text-center">
             <div>
@@ -150,7 +165,7 @@ function Lobby({ view, joinUrl, joinHost, onKick }: { view: HostView; joinUrl: s
   );
 }
 
-function SlideStage({ view }: { view: HostView }) {
+function SlideStage({ view, act }: { view: HostView; act: (a: string, x?: Record<string, unknown>) => void }) {
   const slide = view.slide!;
   const left = useCountdown(view.timerEndsAt, view.serverNow);
 
@@ -164,7 +179,15 @@ function SlideStage({ view }: { view: HostView }) {
       </div>
     );
 
-  const revealed = view.phase === 'revealed' && view.tally;
+  if (slide.type === 'image')
+    return (
+      <figure className="flex h-full flex-col items-center justify-center gap-5 p-8">
+        {slide.imageUrl && <img src={slide.imageUrl} alt={slide.question || 'Slide image'} className="max-h-[75vh] max-w-full rounded-2xl object-contain shadow-sm" />}
+        {slide.question && <figcaption className="text-center text-2xl text-slate-600 dark:text-slate-300 lg:text-3xl">{slide.question}</figcaption>}
+      </figure>
+    );
+
+  const revealed = view.phase === 'revealed' && view.result;
   return (
     <div className="mx-auto flex h-full max-w-6xl flex-col p-8 lg:p-12">
       <div className="mb-8 flex items-start justify-between gap-6">
@@ -176,23 +199,73 @@ function SlideStage({ view }: { view: HostView }) {
       </div>
       <div className="flex flex-1 flex-col justify-center">
         {revealed ? (
-          <BarChart options={slide.options} counts={view.tally!} correct={isQuiz(slide.type) ? slide.correct : undefined} size="xl" />
+          <ResultView slide={slide} result={view.result!} size="xl" onToggleText={(key, hide) => act(hide ? 'hideText' : 'showText', { key })} />
+        ) : slide.type === 'type' ? (
+          <div className="rounded-3xl border-4 border-dashed border-slate-200 p-12 text-center text-3xl font-semibold text-slate-400 dark:border-slate-800">
+            ⌨️ Type your answer on your phone
+          </div>
+        ) : slide.type === 'scale' ? (
+          <div className="space-y-6">
+            {slide.options.map((o, i) => (
+              <div key={i} className="flex items-center justify-between gap-6 rounded-2xl border-2 border-slate-100 px-6 py-5 text-2xl font-semibold dark:border-slate-800 lg:text-3xl">
+                <span>{o}</span>
+                <span className="shrink-0 text-lg font-normal text-slate-500">1 – {slide.scaleMax ?? 5}</span>
+              </div>
+            ))}
+            {slide.scaleLabels?.some(Boolean) && (
+              <p className="text-center text-lg text-slate-500">1 = {slide.scaleLabels[0]} · {slide.scaleMax ?? 5} = {slide.scaleLabels[1]}</p>
+            )}
+          </div>
         ) : (
-          <div className={`grid gap-4 ${slide.options.length > 3 ? 'md:grid-cols-2' : ''}`}>
+          <div className={`grid gap-4 ${slide.options.length > 3 && slide.type !== 'rank' ? 'md:grid-cols-2' : ''}`}>
             {slide.options.map((o, i) => (
               <div key={i} className="flex items-center gap-4 rounded-2xl border-2 border-slate-100 px-5 py-4 text-2xl font-semibold dark:border-slate-800 lg:text-3xl">
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl text-xl text-white" style={{ background: OPTION_COLORS[i % 8] }}>
-                  {letter(i)}
+                  {slide.type === 'rank' ? '•' : letter(i)}
                 </span>
                 {o}
               </div>
             ))}
+            {slide.type === 'rank' && <p className="text-center text-lg text-slate-500">Put these in order on your phone</p>}
           </div>
         )}
       </div>
       {!revealed && view.phase === 'closed' && (
         <p className="mt-8 text-center text-xl font-semibold text-slate-500">Voting closed · results hidden until you reveal them</p>
       )}
+    </div>
+  );
+}
+
+function QaPanel({ qa, act }: { qa: QaQuestion[]; act: (a: string, x?: Record<string, unknown>) => void }) {
+  const visible = qa.filter((q) => !q.hidden);
+  return (
+    <div className="absolute inset-0 z-30 overflow-y-auto bg-white p-8 dark:bg-slate-950 lg:p-12">
+      <div className="mx-auto max-w-5xl">
+        <div className="mb-8 flex items-center justify-between gap-4">
+          <h1 className="text-4xl font-bold lg:text-5xl">Questions from the class</h1>
+          <button className="btn-secondary" onClick={() => act('qaToggle')}>Close Q&amp;A</button>
+        </div>
+        {visible.length === 0 && <p className="text-2xl text-slate-500">No questions yet. Students can ask from the Q&amp;A button on their phones.</p>}
+        <ul className="space-y-3">
+          {visible.map((q) => (
+            <li key={q.id} className={`animate-pop flex items-start gap-5 rounded-2xl border-2 p-5 ${q.answered ? 'border-slate-100 opacity-50 dark:border-slate-800' : 'border-slate-200 dark:border-slate-700'}`}>
+              <span className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-brand-50 py-2 text-brand-700 dark:bg-brand-500/15 dark:text-brand-100">
+                <span className="text-sm">▲</span>
+                <span className="text-2xl font-bold tabular-nums">{q.votes}</span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className={`text-2xl font-medium leading-snug lg:text-3xl ${q.answered ? 'line-through' : ''}`}>{q.text}</p>
+                <p className="mt-1 text-sm text-slate-500">{q.author}</p>
+              </div>
+              <div className="flex shrink-0 gap-1">
+                <button className="btn-ghost" onClick={() => act('qaAnswered', { questionId: q.id })}>{q.answered ? 'Undo' : '✓ Answered'}</button>
+                <button className="btn-danger" onClick={() => act('qaHide', { questionId: q.id })} aria-label="Hide question">Hide</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -289,6 +362,14 @@ function Controls({ view, connected, act }: { view: HostView; connected: number;
           <button className="btn-ghost" onClick={() => act('close')}>Close voting</button>
         )}
         {view.phase === 'leaderboard' && <button className="btn-ghost" onClick={() => act('results')}>Back to results</button>}
+        {view.confused > 0 && view.phase !== 'lobby' && (
+          <span className="rounded-full bg-amber-100 px-3 py-1.5 font-semibold text-amber-800 dark:bg-amber-900/50 dark:text-amber-200" aria-live="polite">
+            😕 {view.confused} confused
+          </span>
+        )}
+        <button className={`btn ${view.qaOpen ? 'bg-brand-600 text-white' : 'btn-ghost'}`} onClick={() => act('qaToggle')}>
+          💬 Q&amp;A{view.qa.filter((q) => !q.hidden && !q.answered).length > 0 && ` (${view.qa.filter((q) => !q.hidden && !q.answered).length})`}
+        </button>
       </div>
 
       <button

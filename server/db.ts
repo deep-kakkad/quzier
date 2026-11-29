@@ -55,6 +55,20 @@ CREATE TABLE IF NOT EXISTS responses (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (slide_id, participant_id, session_id)
 );
+CREATE TABLE IF NOT EXISTS qa_questions (
+  id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  participant_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  hidden BOOLEAN NOT NULL DEFAULT false,
+  answered BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS qa_votes (
+  question_id TEXT NOT NULL REFERENCES qa_questions(id) ON DELETE CASCADE,
+  participant_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+  PRIMARY KEY (question_id, participant_id)
+);
 `;
 
 export async function openDb(): Promise<Db> {

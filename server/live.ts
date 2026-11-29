@@ -6,9 +6,13 @@ import type { Db } from './db.ts';
 import { isAuthed, verifySocketToken } from './auth.ts';
 import { isProfane } from './profanity.ts';
 import { rank, scorePoints } from './scoring.ts';
+import { aggregate, isCorrect, validateAnswer } from '../shared/answers.ts';
 import {
+  REACTIONS,
   isInteractive,
   isQuiz,
+  type AnswerValue,
+  type QaQuestion,
   type HostView,
   type JoinErr,
   type JoinOk,
@@ -27,7 +31,7 @@ interface Participant {
 }
 
 interface Answer {
-  value: number;
+  value: AnswerValue;
   correct: boolean | null;
   points: number;
   ms: number;
@@ -39,6 +43,18 @@ interface PersistedState {
   timerEndsAt?: number | null;
   scored?: string[];
   visited?: string[];
+  hiddenText?: Record<string, string[]>;
+  qaOpen?: boolean;
+}
+
+interface Qa {
+  id: string;
+  pid: string;
+  text: string;
+  hidden: boolean;
+  answered: boolean;
+  votes: Set<string>;
+  at: number;
 }
 
 interface Live {
@@ -57,7 +73,19 @@ interface Live {
   /** Quiz slides whose points have been added to scores (happens on reveal). */
   scored: Set<string>;
   visited: Set<string>;
+  /** slideId -> normalised typed answers the teacher hid from the results. */
+  hiddenText: Map<string, Set<string>>;
+  /** Participants who pressed "I'm confused" on the current slide. */
+  confused: Set<string>;
+  qa: Map<string, Qa>;
+  qaOpen: boolean;
+  lastReaction: Map<string, number>;
+  lastQuestion: Map<string, number>;
 }
+
+const QA_MAX = 280;
+const QA_COOLDOWN_MS = 10_000;
+const REACTION_COOLDOWN_MS = 1_500;
 
 const GRACE_MS = 750; // network slack after the timer hits zero
 const MAX_PARTICIPANTS = 200;
@@ -154,6 +182,12 @@ export class LiveManager {
       answers: new Map(),
       scored: new Set(st.scored ?? []),
       visited: new Set(st.visited ?? []),
+      hiddenText: new Map(Object.entries(st.hiddenText ?? {}).map(([k, v]) => [k, new Set(v)])),
+      confused: new Set(),
+      qa: new Map(),
+      qaOpen: !!st.qaOpen,
+      lastReaction: new Map(),
+      lastQuestion: new Map(),
     };
     const people = await this.db.query<{ id: string; nickname: string; token: string; score: number; kicked: boolean }>(
       'SELECT id, nickname, token, score, kicked FROM participants WHERE session_id = $1',
@@ -163,7 +197,7 @@ export class LiveManager {
     const resp = await this.db.query<{
       slide_id: string;
       participant_id: string;
-      value: number;
+      value: AnswerValue;
       is_correct: boolean | null;
       points: number;
       answered_ms: number;
@@ -172,11 +206,24 @@ export class LiveManager {
     ]);
     for (const r of resp) {
       this.answersFor(s, r.slide_id).set(r.participant_id, {
-        value: Number(r.value),
+        value: r.value,
         correct: r.is_correct,
         points: r.points,
         ms: r.answered_ms,
       });
+    }
+    const qs = await this.db.query<{ id: string; participant_id: string; text: string; hidden: boolean; answered: boolean; created_at: Date }>(
+      'SELECT id, participant_id, text, hidden, answered, created_at FROM qa_questions WHERE session_id = $1',
+      [sessionId],
+    );
+    for (const q of qs)
+      s.qa.set(q.id, { id: q.id, pid: q.participant_id, text: q.text, hidden: q.hidden, answered: q.answered, votes: new Set(), at: new Date(q.created_at).getTime() });
+    if (qs.length) {
+      const votes = await this.db.query<{ question_id: string; participant_id: string }>(
+        'SELECT v.question_id, v.participant_id FROM qa_votes v JOIN qa_questions q ON q.id = v.question_id WHERE q.session_id = $1',
+        [sessionId],
+      );
+      for (const v of votes) s.qa.get(v.question_id)?.votes.add(v.participant_id);
     }
     // A timer that ran out while the server was down closes the slide.
     if (s.phase === 'open' && s.timerEndsAt) {
@@ -204,6 +251,8 @@ export class LiveManager {
       timerEndsAt: s.timerEndsAt,
       scored: [...s.scored],
       visited: [...s.visited],
+      hiddenText: Object.fromEntries([...s.hiddenText].map(([k, v]) => [k, [...v]])),
+      qaOpen: s.qaOpen,
     };
     this.db
       .query('UPDATE sessions SET state = $2::jsonb WHERE id = $1', [s.id, JSON.stringify(state)])
@@ -223,6 +272,7 @@ export class LiveManager {
     const slide = s.slides[index];
     s.slideStartedAt = Date.now();
     s.timerEndsAt = null;
+    s.confused.clear();
     if (!isInteractive(slide.type)) {
       s.phase = 'open';
     } else if (s.visited.has(slide.id)) {
@@ -284,7 +334,7 @@ export class LiveManager {
     await this.db.query('UPDATE sessions SET ended_at = now() WHERE id = $1 AND ended_at IS NULL', [s.id]);
   }
 
-  private async hostAction(s: Live, action: string, payload: { participantId?: string }) {
+  private async hostAction(s: Live, action: string, payload: { participantId?: string; key?: string; questionId?: string }) {
     const last = s.slides.length - 1;
     switch (action) {
       case 'next':
@@ -339,6 +389,30 @@ export class LiveManager {
           sock?.disconnect(true);
         }
         p.sockets.clear();
+        break;
+      }
+      case 'hideText':
+      case 'showText': {
+        const slide = s.slides[s.index];
+        if (!slide || slide.type !== 'type' || typeof payload.key !== 'string') return;
+        const set = s.hiddenText.get(slide.id) ?? new Set<string>();
+        if (action === 'hideText') set.add(payload.key);
+        else set.delete(payload.key);
+        s.hiddenText.set(slide.id, set);
+        break;
+      }
+      case 'qaToggle':
+        s.qaOpen = !s.qaOpen;
+        break;
+      case 'qaAnswered':
+      case 'qaHide': {
+        const q = payload.questionId ? s.qa.get(payload.questionId) : undefined;
+        if (!q) return;
+        if (action === 'qaAnswered') q.answered = !q.answered;
+        else q.hidden = true;
+        this.db
+          .query('UPDATE qa_questions SET answered = $2, hidden = $3 WHERE id = $1', [q.id, q.answered, q.hidden])
+          .catch((e) => console.error('[live] qa update failed', e));
         break;
       }
       default:
@@ -398,12 +472,13 @@ export class LiveManager {
     if (s.phase !== 'open' || !slide || !isInteractive(slide.type)) return 'Voting is closed.';
     if (indexRaw !== s.index) return 'This question has moved on.';
     if (s.timerEndsAt && Date.now() > s.timerEndsAt + GRACE_MS) return 'Time is up.';
-    const value = Number(valueRaw);
-    if (!Number.isInteger(value) || value < 0 || value >= slide.options.length) return 'Invalid answer.';
+    const value = validateAnswer(slide, valueRaw);
+    if (value === null) return 'Invalid answer.';
+    if (typeof value === 'string' && isProfane(value)) return 'Please rephrase your answer.';
     const map = this.answersFor(s, slide.id);
     if (map.has(p.id)) return 'You already answered.';
     const ms = Date.now() - s.slideStartedAt;
-    const correct = isQuiz(slide.type) ? value === slide.correct : null;
+    const correct = isCorrect(slide, value);
     const a: Answer = { value, correct, ms, points: scorePoints(correct, ms, slide.timer) };
     map.set(p.id, a);
     this.db
@@ -437,12 +512,10 @@ export class LiveManager {
   hostView(s: Live): HostView {
     const slide = s.index >= 0 && s.phase !== 'podium' && s.phase !== 'ended' ? s.slides[s.index] : null;
     const answers = slide ? this.answersFor(s, slide.id) : new Map<string, Answer>();
-    const showTally = slide && isInteractive(slide.type) && (s.phase === 'revealed' || s.phase === 'leaderboard');
-    let tally: number[] | null = null;
-    if (showTally) {
-      tally = slide.options.map(() => 0);
-      for (const a of answers.values()) if (tally[a.value] !== undefined) tally[a.value]++;
-    }
+    const showResult = slide && isInteractive(slide.type) && (s.phase === 'revealed' || s.phase === 'leaderboard');
+    const result = showResult
+      ? aggregate(slide, [...answers.values()].map((a) => a.value), s.hiddenText.get(slide.id) ?? [])
+      : null;
     const ranked = this.ranked(s);
     return {
       sessionId: s.id,
@@ -451,17 +524,35 @@ export class LiveManager {
       phase: s.phase,
       index: s.index,
       total: s.slides.length,
-      slide,
+      // Uploaded images are served once from an image URL rather than resent in every update.
+      slide: slide?.imageUrl?.startsWith('data:') ? { ...slide, imageUrl: `/api/sessions/${s.id}/image/${slide.id}` } : slide,
       serverNow: Date.now(),
       timerEndsAt: s.phase === 'open' ? s.timerEndsAt : null,
       participants: [...s.participants.values()]
         .filter((p) => !p.kicked)
         .map((p) => ({ id: p.id, nickname: p.nickname, connected: p.sockets.size > 0, score: p.score })),
       answered: answers.size,
-      tally,
+      result,
       leaderboard: s.phase === 'leaderboard' || s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 5) : null,
       hasQuiz: this.hasQuiz(s),
+      confused: [...s.confused].filter((pid) => s.participants.get(pid)?.kicked === false).length,
+      qa: this.qaList(s).map((q) => ({
+        id: q.id,
+        text: q.text,
+        votes: q.votes.size,
+        answered: q.answered,
+        hidden: q.hidden,
+        author: s.participants.get(q.pid)?.nickname ?? '',
+      })),
+      qaOpen: s.qaOpen,
     };
+  }
+
+  /** Q&A sorted for display: unanswered first, then most votes, then oldest. */
+  private qaList(s: Live) {
+    return [...s.qa.values()].sort(
+      (a, b) => Number(a.answered) - Number(b.answered) || b.votes.size - a.votes.size || a.at - b.at,
+    );
   }
 
   playerView(s: Live, p: Participant): PlayerView {
@@ -476,17 +567,39 @@ export class LiveManager {
       index: s.index,
       total: s.slides.length,
       slide: slide
-        ? { id: slide.id, type: slide.type, question: slide.question, body: slide.body, options: slide.options, timer: slide.timer }
+        ? {
+            id: slide.id,
+            type: slide.type,
+            question: slide.question,
+            body: slide.body,
+            options: slide.options,
+            scaleMax: slide.scaleMax,
+            scaleLabels: slide.scaleLabels,
+            timer: slide.timer,
+          }
         : null,
       serverNow: Date.now(),
       timerEndsAt: s.phase === 'open' ? s.timerEndsAt : null,
       myAnswer: mine ? mine.value : null,
       result:
         slide && revealed && isQuiz(slide.type)
-          ? { correct: !!mine?.correct, points: mine?.points ?? 0, correctIndex: slide.correct ?? -1 }
+          ? slide.type === 'type'
+            ? { correct: !!mine?.correct, points: mine?.points ?? 0, accepted: (slide.accepted ?? []).filter(Boolean) }
+            : { correct: !!mine?.correct, points: mine?.points ?? 0, correctIndex: slide.correct ?? -1 }
           : null,
       me: { nickname: p.nickname, score: p.score, rank: this.hasQuiz(s) ? myRank : null },
       podium: s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 3) : null,
+      confused: s.confused.has(p.id),
+      qa: this.qaList(s)
+        .filter((q) => !q.hidden)
+        .map((q): QaQuestion => ({
+          id: q.id,
+          text: q.text,
+          votes: q.votes.size,
+          answered: q.answered,
+          mine: q.pid === p.id,
+          voted: q.votes.has(p.id),
+        })),
     };
   }
 
@@ -545,12 +658,74 @@ export class LiveManager {
       },
     );
 
-    socket.on('player:answer', async (msg: { index?: number; value?: number }, ack?: (r: { ok: boolean; error?: string }) => void) => {
+    socket.on('player:answer', async (msg: { index?: number; value?: unknown }, ack?: (r: { ok: boolean; error?: string }) => void) => {
       const s = socket.data.sessionId ? this.sessions.get(socket.data.sessionId) : undefined;
       const p = s?.participants.get(socket.data.participantId);
       if (!s || !p || p.kicked) return ack?.({ ok: false, error: 'Not in a session.' });
       const err = this.answer(s, p, msg?.index, msg?.value);
       ack?.(err ? { ok: false, error: err } : { ok: true });
+    });
+
+    const player = () => {
+      const s = socket.data.sessionId ? this.sessions.get(socket.data.sessionId) : undefined;
+      const p = s?.participants.get(socket.data.participantId);
+      return s && p && !p.kicked && s.phase !== 'ended' ? { s, p } : null;
+    };
+
+    socket.on('player:react', (emoji: unknown) => {
+      const ctx = player();
+      if (!ctx || !REACTIONS.includes(emoji as (typeof REACTIONS)[number])) return;
+      const now = Date.now();
+      if (now - (ctx.s.lastReaction.get(ctx.p.id) ?? 0) < REACTION_COOLDOWN_MS) return;
+      ctx.s.lastReaction.set(ctx.p.id, now);
+      this.io.to(`host:${ctx.s.id}`).emit('host:reaction', { emoji, id: `${ctx.p.id}-${now}` });
+    });
+
+    socket.on('player:confused', (on: unknown) => {
+      const ctx = player();
+      if (!ctx || ctx.s.index < 0) return;
+      if (on) ctx.s.confused.add(ctx.p.id);
+      else ctx.s.confused.delete(ctx.p.id);
+      this.broadcastHost(ctx.s);
+      for (const sid of ctx.p.sockets) this.io.to(sid).emit('player:view', this.playerView(ctx.s, ctx.p));
+    });
+
+    socket.on('player:ask', async (textRaw: unknown, ack?: (r: { ok: boolean; error?: string }) => void) => {
+      const ctx = player();
+      if (!ctx) return ack?.({ ok: false, error: 'Not in a session.' });
+      const text = typeof textRaw === 'string' ? textRaw.replace(/\s+/g, ' ').trim() : '';
+      if (text.length < 3) return ack?.({ ok: false, error: 'Write a little more.' });
+      if (text.length > QA_MAX) return ack?.({ ok: false, error: `Keep it under ${QA_MAX} characters.` });
+      if (isProfane(text)) return ack?.({ ok: false, error: 'Please rephrase your question.' });
+      const now = Date.now();
+      if (now - (ctx.s.lastQuestion.get(ctx.p.id) ?? 0) < QA_COOLDOWN_MS)
+        return ack?.({ ok: false, error: 'Wait a few seconds before asking again.' });
+      ctx.s.lastQuestion.set(ctx.p.id, now);
+      const q: Qa = { id: id(), pid: ctx.p.id, text, hidden: false, answered: false, votes: new Set(), at: now };
+      ctx.s.qa.set(q.id, q);
+      this.db
+        .query('INSERT INTO qa_questions (id, session_id, participant_id, text) VALUES ($1, $2, $3, $4)', [q.id, ctx.s.id, q.pid, q.text])
+        .catch((e) => console.error('[live] qa save failed', e));
+      ack?.({ ok: true });
+      this.broadcast(ctx.s);
+    });
+
+    socket.on('player:vote', (questionId: unknown) => {
+      const ctx = player();
+      const q = ctx && typeof questionId === 'string' ? ctx.s.qa.get(questionId) : undefined;
+      if (!ctx || !q || q.hidden || q.pid === ctx.p.id) return;
+      const had = q.votes.has(ctx.p.id);
+      if (had) q.votes.delete(ctx.p.id);
+      else q.votes.add(ctx.p.id);
+      this.db
+        .query(
+          had
+            ? 'DELETE FROM qa_votes WHERE question_id = $1 AND participant_id = $2'
+            : 'INSERT INTO qa_votes (question_id, participant_id) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+          [q.id, ctx.p.id],
+        )
+        .catch((e) => console.error('[live] vote save failed', e));
+      this.broadcast(ctx.s);
     });
 
     socket.on('disconnect', () => {
