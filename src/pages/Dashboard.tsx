@@ -192,7 +192,7 @@ export default function Dashboard() {
                 {visible.map((p, i) => (
                   <article
                     key={p.id}
-                    className="group card animate-fade-up overflow-hidden transition-[transform,box-shadow] duration-300 ease-[var(--ease-out-quint)] hover:-translate-y-0.5 hover:shadow-float"
+                    className="group card animate-fade-up relative overflow-hidden hover:z-30 focus-within:z-30 transition-[transform,box-shadow] duration-300 ease-[var(--ease-out-quint)] hover:-translate-y-0.5 hover:shadow-float"
                     style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
                   >
                     <Link to={`/edit/${p.id}`} className="block">
