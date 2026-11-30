@@ -1,5 +1,6 @@
 // Small, opinionated UI primitives shared by every screen.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 // ---------- Segmented control ----------
 export function Segmented<T extends string | number>({
@@ -145,32 +146,49 @@ function DialogView({ ask, onClose }: { ask: Ask; onClose: (v: string | boolean 
 }
 
 // ---------- Menu (popover) ----------
+/** Rendered in a portal with fixed positioning, so a card's overflow or a sticky header can never clip or cover it. */
 export function Menu({ button, children, align = 'right', up = false }: { button: ReactNode; children: ReactNode; align?: 'left' | 'right'; up?: boolean }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top?: number; bottom?: number; left?: number; right?: number }>({});
   const ref = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const place = useCallback(() => {
+    const r = ref.current?.getBoundingClientRect();
+    if (!r) return;
+    const h = panel.current?.offsetHeight ?? 240;
+    const openUp = up || (r.bottom + 8 + h > window.innerHeight && r.top > h + 8);
+    setPos({
+      ...(openUp ? { bottom: window.innerHeight - r.top + 8 } : { top: r.bottom + 8 }),
+      ...(align === 'right' ? { right: window.innerWidth - r.right } : { left: r.left }),
+    });
+  }, [align, up]);
   useEffect(() => {
     if (!open) return;
-    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    place();
+    const close = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && !panel.current?.contains(e.target as Node) && setOpen(false);
     const key = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const away = () => setOpen(false);
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', key);
+    window.addEventListener('resize', away);
+    window.addEventListener('scroll', away, true);
     return () => {
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', key);
+      window.removeEventListener('resize', away);
+      window.removeEventListener('scroll', away, true);
     };
-  }, [open]);
+  }, [open, place]);
   return (
     <div className="relative" ref={ref}>
       <div onClick={() => setOpen((o) => !o)}>{button}</div>
-      {open && (
-        <div
-          role="menu"
-          onClick={() => setOpen(false)}
-          className={`animate-pop absolute z-30 min-w-52 rounded-xl bg-surface p-1.5 shadow-pop ${align === 'right' ? 'right-0' : 'left-0'} ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}
-        >
-          {children}
-        </div>
-      )}
+      {open &&
+        createPortal(
+          <div ref={panel} role="menu" onClick={() => setOpen(false)} className="animate-pop fixed z-50 min-w-52 rounded-xl bg-surface p-1.5 shadow-pop" style={pos}>
+            {children}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
