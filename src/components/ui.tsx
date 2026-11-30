@@ -166,7 +166,8 @@ export function Menu({ button, children, align = 'right', up = false }: { button
         <div
           role="menu"
           onClick={() => setOpen(false)}
-          className={`animate-pop absolute z-30 min-w-52 rounded-xl bg-surface p-1.5 shadow-pop ${align === 'right' ? 'right-0' : 'left-0'} ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}
+          ref={(el) => el?.scrollIntoView({ block: 'nearest' })}
+          className={`animate-pop absolute z-30 min-w-52 scroll-my-24 rounded-xl bg-surface p-1.5 shadow-pop ${align === 'right' ? 'right-0' : 'left-0'} ${up ? 'bottom-full mb-2' : 'top-full mt-2'}`}
         >
           {children}
         </div>
