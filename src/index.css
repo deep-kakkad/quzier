@@ -2,6 +2,7 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/caveat";
 
 /* ------------------------------------------------------------------
    ClassPulse design system
@@ -116,7 +117,7 @@ button:not(:disabled), [role="button"] { cursor: pointer; }
 @utility t-headline { @apply text-[17px] font-medium leading-snug; }
 @utility t-body { @apply text-[15px] leading-relaxed; }
 @utility t-footnote { @apply text-[13px] leading-snug text-ink-2; }
-@utility eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.1em] text-ink-2; }
+@utility eyebrow { @apply text-[15px] font-medium text-ink-2; font-family: var(--cp-font-display); letter-spacing: -0.005em; }
 @utility num { @apply tabular-nums; }
 
 /* ---------- Controls ---------- */
@@ -216,6 +217,8 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], lab
 [data-slide-theme="sorbet"].theme-bg::before {
   background: linear-gradient(135deg, #ffe4d1 0%, #fbe3ea 45%, #e9ddfb 100%);
 }
+[data-slide-theme="sorbet"].theme-bg::after { background: radial-gradient(circle, rgb(255 159 67 / 0.55), transparent 60%); }
+[data-slide-theme="sorbet"].theme-bg > .aurora-2 { background: radial-gradient(circle, rgb(240 86 107 / 0.35), transparent 60%); }
 
 [data-slide-theme="chalk"] {
   --cp-canvas: #243631; --cp-surface: #2e443e; --cp-surface-2: #37504a; --cp-surface-3: #425d56;
@@ -230,12 +233,28 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], lab
   --cp-opt-5: #d9b8f0; --cp-opt-6: #ffc89b; --cp-opt-7: #b5e3a1; --cp-opt-8: #f2b5d4;
   color-scheme: dark;
 }
-[data-slide-theme="chalk"].theme-bg::before {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
-  opacity: 0.08;
-  mix-blend-mode: screen;
+[data-slide-theme="chalk"] {
+  --cp-font-display: "Caveat Variable", "Segoe Print", "Bradley Hand", cursive; --cp-display-weight: 700; --cp-display-tracking: 0;
 }
-[data-slide-theme="chalk"] .num, [data-slide-theme="chalk"] [data-join-code] { letter-spacing: 0.02em; }
+[data-slide-theme="chalk"] .t-display, [data-slide-theme="chalk"] .t-hero, [data-slide-theme="chalk"] .eyebrow, [data-slide-theme="chalk"] [data-join-code], [data-slide-theme="chalk"] .word {
+  text-shadow: 0 0 1px rgb(243 241 231 / 0.6), 0.5px 0.5px 0 rgb(243 241 231 / 0.25), 0 0 14px rgb(243 241 231 / 0.18);
+}
+[data-slide-theme="chalk"] .t-display { font-size: clamp(3.4rem, 7.2vw, 5.6rem); line-height: 1; }
+[data-slide-theme="chalk"] .eyebrow { font-size: 21px; }
+[data-slide-theme="chalk"] [data-join-code] { font-family: var(--cp-font-display); font-weight: 700; letter-spacing: 0.06em; }
+/* Chalk surfaces: outlined boxes, no fills, a chalk-stroke bar with uneven ends. */
+[data-slide-theme="chalk"] .shadow-card { background: transparent; box-shadow: 0 0 0 1.5px rgb(243 241 231 / 0.32), 0 0 10px rgb(243 241 231 / 0.05) inset; }
+[data-slide-theme="chalk"] .bar-fill { border-radius: 3px 8px 4px 7px / 6px 3px 7px 4px; opacity: 0.92; box-shadow: 0 0 8px color-mix(in srgb, currentColor 40%, transparent); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='40'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.6' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -0.25'/%3E%3C/filter%3E%3Crect width='120' height='40' fill='white' filter='url(%23n)'/%3E%3C/svg%3E"), linear-gradient(white, white); mask-composite: intersect; -webkit-mask-composite: source-in; }
+[data-slide-theme="chalk"].theme-bg::before {
+  background-image:
+    radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.45) 100%),
+    radial-gradient(ellipse at 20% 90%, rgb(243 241 231 / 0.07), transparent 40%),
+    radial-gradient(ellipse at 85% 15%, rgb(243 241 231 / 0.05), transparent 35%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+  opacity: 1;
+  mix-blend-mode: normal;
+}
+[data-slide-theme="chalk"] .num { letter-spacing: 0.02em; }
 
 [data-slide-theme="midnight"] {
   --cp-canvas: #0b0b12; --cp-surface: #15151f; --cp-surface-2: #1d1d2a; --cp-surface-3: #292938;
@@ -272,6 +291,8 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], lab
 [data-slide-theme="ocean"].theme-bg::before {
   background: linear-gradient(160deg, #052b4a 0%, #084e66 55%, #0a6a7a 100%);
 }
+[data-slide-theme="ocean"].theme-bg::after { background: radial-gradient(circle, rgb(45 212 191 / 0.45), transparent 60%); }
+[data-slide-theme="ocean"].theme-bg > .aurora-2 { background: radial-gradient(circle, rgb(147 197 253 / 0.3), transparent 60%); }
 
 /* ---------- Projector stage: the slide sits in a framed panel on a desk ---------- */
 .desk { background: color-mix(in srgb, var(--cp-ink) 7%, var(--cp-canvas)); }
@@ -288,3 +309,54 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], lab
 .flash-fast { animation: edge-fast 1.4s ease-out both; }
 @keyframes shimmer { 0% { background-position: -200% 0 } 100% { background-position: 200% 0 } }
 .shimmer { background-image: linear-gradient(110deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%); background-size: 200% 100%; animation: shimmer 2.4s ease-in-out infinite; }
+
+/* ---------- Aurora: two slow blobs drift behind Sorbet and Ocean stages; still while answers are open ---------- */
+@keyframes aurora-a { 0% { transform: translate(-10%, -10%) scale(1) } 50% { transform: translate(25%, 15%) scale(1.25) } 100% { transform: translate(-10%, -10%) scale(1) } }
+@keyframes aurora-b { 0% { transform: translate(30%, 30%) scale(1.1) } 50% { transform: translate(-5%, 5%) scale(0.9) } 100% { transform: translate(30%, 30%) scale(1.1) } }
+[data-slide-theme="sorbet"].theme-bg::after, [data-slide-theme="ocean"].theme-bg::after,
+[data-slide-theme="sorbet"].theme-bg > .aurora-2, [data-slide-theme="ocean"].theme-bg > .aurora-2 {
+  content: ""; position: absolute; z-index: -1; pointer-events: none; filter: blur(60px); will-change: transform;
+}
+[data-slide-theme="sorbet"].theme-bg::after, [data-slide-theme="ocean"].theme-bg::after { width: 70vw; height: 70vw; left: 10%; top: -20%; animation: aurora-a 30s ease-in-out infinite; }
+[data-slide-theme="sorbet"].theme-bg > .aurora-2, [data-slide-theme="ocean"].theme-bg > .aurora-2 { width: 60vw; height: 60vw; right: -10%; bottom: -20%; animation: aurora-b 36s ease-in-out infinite; }
+.stage[data-state="open"]::after, .stage[data-state="open"] > .aurora-2 { animation-play-state: paused; }
+
+/* ---------- Results pour: bars fill with a liquid curve; the winner overshoots and settles ---------- */
+@keyframes pour { from { width: 0 } to { width: var(--w) } }
+@keyframes pour-over { 0% { width: 0 } 70% { width: calc(var(--w) * 1.05) } 100% { width: var(--w) } }
+.bar-fill { animation: pour 1.1s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+.bar-fill[data-winner] { animation-name: pour-over; animation-duration: 1.4s; }
+
+/* ---------- Kinetic question: each word arrives blurred, then snaps sharp ---------- */
+@keyframes word-in { from { opacity: 0; transform: translateY(0.35em); filter: blur(6px) } to { opacity: 1; transform: none; filter: blur(0) } }
+.word { display: inline-block; animation: word-in 0.5s var(--ease-out-quint) both; }
+
+/* ---------- Roll call: a stroke draws under each name as it lands ---------- */
+@keyframes draw-x { from { transform: scaleX(0) } to { transform: scaleX(1) } }
+.rule-draw { transform-origin: left; animation: draw-x 0.5s var(--ease-out-quint) both; }
+
+/* ---------- Timer: last five seconds tick ---------- */
+@keyframes tick { 0% { transform: scale(1) } 30% { transform: scale(1.12) } 100% { transform: scale(1) } }
+.tick { animation: tick 0.3s ease-out; }
+
+/* ---------- Claymorphism: inflated, soft phone cards that press in ---------- */
+.clay {
+  background: var(--cp-surface);
+  border-radius: 22px;
+  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.75), inset 0 -5px 10px rgb(0 0 0 / 0.06), inset 0 0 0 1px rgb(0 0 0 / 0.03), 0 10px 20px -10px rgb(0 0 0 / 0.22);
+  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+}
+.clay:hover, .clay:focus-visible { transform: translateY(-2px); }
+.clay:active, .clay[data-pressed] {
+  transform: translateY(2px) scale(0.99);
+  box-shadow: inset 0 4px 8px rgb(0 0 0 / 0.12), inset 0 -1px 0 rgb(255 255 255 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+}
+[data-slide-theme="chalk"] .clay, [data-slide-theme="midnight"] .clay, [data-slide-theme="ocean"] .clay {
+  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.18), inset 0 -5px 10px rgb(0 0 0 / 0.3), 0 10px 20px -10px rgb(0 0 0 / 0.6);
+}
+
+/* ---------- Phone micro-interactions ---------- */
+@keyframes check-draw { to { stroke-dashoffset: 0 } }
+.check-draw { stroke-dasharray: 40; stroke-dashoffset: 40; animation: check-draw 0.25s 0.1s ease-out forwards; }
+@keyframes pill-flash { 0% { background: var(--cp-good-soft); color: var(--cp-good); transform: scale(1.12) } 100% { transform: scale(1) } }
+.pill-flash { animation: pill-flash 0.9s ease-out; }

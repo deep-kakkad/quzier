@@ -21,7 +21,7 @@ export default function BarChart({ options, counts, correct, size = 'md' }: Prop
         const isCorrect = correct === i;
         const faded = correct !== undefined && !isCorrect;
         return (
-          <div key={i} className={`transition-opacity duration-500 ${faded ? 'opacity-40' : ''}`} style={{ animation: `fade-up .5s ${i * 60}ms var(--ease-out-quint) both` }}>
+          <div key={i} className={`transition-opacity duration-500 ${faded ? 'opacity-40' : ''}`}>
             <div className={`mb-2 flex items-end justify-between gap-6 ${xl ? 'text-[26px] lg:text-[30px]' : 'text-[15px]'}`}>
               <span className="flex min-w-0 items-center gap-3 font-medium">
                 <span
@@ -43,8 +43,9 @@ export default function BarChart({ options, counts, correct, size = 'md' }: Prop
             </div>
             <div className={`overflow-hidden rounded-md bg-surface-2 ${xl ? 'h-7' : 'h-2.5'}`}>
               <div
-                className="h-full rounded-md transition-[width] duration-700 ease-[var(--ease-out-quint)]"
-                style={{ width: `${(100 * n) / max}%`, background: optionColor(i) }}
+                className="bar-fill h-full rounded-md"
+                data-winner={n === max && n > 0 ? '' : undefined}
+                style={{ '--w': `${(100 * n) / max}%`, animationDelay: `${i * 90}ms`, background: optionColor(i), color: optionColor(i) } as React.CSSProperties}
               />
             </div>
           </div>

@@ -83,8 +83,8 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
           return (
             <div
               key={i}
-              className={`relative flex min-h-[64px] items-center gap-3.5 rounded-2xl px-4 text-[17px] font-medium transition-all duration-500 ease-[var(--ease-out-quint)] ${
-                isCorrect ? 'bg-good-soft shadow-card ring-2 ring-good' : isMine ? 'bg-bad-soft shadow-card ring-2 ring-bad' : 'bg-surface shadow-card'
+              className={`clay relative flex min-h-[64px] items-center gap-3.5 px-4 text-[17px] font-medium transition-all duration-500 ease-[var(--ease-out-quint)] ${
+                isCorrect ? '!bg-good-soft ring-2 ring-good' : isMine ? '!bg-bad-soft ring-2 ring-bad' : ''
               } ${faded ? 'scale-[0.97] opacity-40' : ''} ${stage >= 1 && isCorrect ? '-translate-y-0.5' : ''}`}
               style={{ transitionDelay: `${pos * 60}ms` }}
             >

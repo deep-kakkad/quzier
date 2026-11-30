@@ -204,6 +204,8 @@ export interface RankEntry {
   /** Leaderboard after a question: points from that question and the position before it. */
   gained?: number;
   prevRank?: number;
+  /** Consecutive correct answers up to the current question. */
+  streak?: number;
 }
 
 /** Correct answers to the current quiz question, fastest first. */

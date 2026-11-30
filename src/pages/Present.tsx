@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { Socket } from 'socket.io-client';
 import {
-  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleHelp, Crown, EyeOff, Lock, MessageSquare, Minus, Power, RotateCcw, Trophy, Users, X, Zap,
+  ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Check, ChevronRight, CircleHelp, Crown, EyeOff, Flame, Lock, MessageSquare, Minus, Power, RotateCcw, Trophy, Users, X, Zap,
 } from 'lucide-react';
 import { connectSocket } from '../lib/socket';
 import { api } from '../lib/api';
@@ -136,8 +136,10 @@ export default function Present() {
       <div className="relative min-h-0 flex-1 px-6 pt-1 pb-3 lg:px-8">
       <div
         className="theme-bg stage relative h-full overflow-y-auto rounded-[28px] bg-canvas"
+        data-slide-theme={view.theme}
         data-state={view.phase === 'open' ? 'open' : view.phase === 'revealed' || view.phase === 'correct' ? 'revealed' : undefined}
       >
+      <span className="aurora-2 hidden [[data-slide-theme=sorbet]_&]:block [[data-slide-theme=ocean]_&]:block" aria-hidden />
       <div key={`${view.phase === 'open' || view.phase === 'closed' ? 'slide' : view.phase}-${view.index}`} className="stage-in h-full">
         {view.phase === 'lobby' && <Lobby view={view} joinUrl={joinUrl} joinHost={joinHost} onKick={(id) => act('kick', { participantId: id })} onReset={(id) => act('resetName', { participantId: id })} />}
         {onSlide && <SlideStage view={view} act={act} />}
@@ -225,36 +227,33 @@ function Big({ value }: { value: string }) {
 }
 
 function Lobby({ view, joinUrl, joinHost, onKick, onReset }: { view: HostView; joinUrl: string; joinHost: string; onKick: (id: string) => void; onReset: (id: string) => void }) {
+  const n = view.participants.length;
   return (
-    <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center px-8 py-12 lg:px-12">
-      <div className="flex flex-col items-center gap-12 lg:flex-row lg:items-center lg:justify-between">
-        <div className="animate-fade-up text-center lg:text-left">
-          <p className="eyebrow">{view.title}</p>
-          <p className="mt-8 text-[22px] text-ink-2 lg:text-[26px]">
+    <div className="mx-auto grid h-full max-w-6xl grid-cols-6 grid-rows-[auto_1fr] gap-4 p-6 lg:p-8">
+      <div className="animate-fade-up col-span-4 flex flex-col justify-between rounded-3xl bg-surface p-8 shadow-card lg:p-10">
+        <p className="eyebrow">{view.title}</p>
+        <div>
+          <p className="text-[22px] text-ink-2 lg:text-[24px]">
             Go to <span className="font-semibold text-ink">{joinHost}</span> and enter
           </p>
-          <p data-join-code className="num mt-3 text-[clamp(4.5rem,13vw,10rem)] font-semibold leading-none tracking-[-0.02em]">{fmtCode(view.code)}</p>
-          <p className="t-body mt-6 text-ink-3">or point your phone camera at the code</p>
-        </div>
-        <div className="animate-fade-up rounded-[28px] bg-white p-5 shadow-float" style={{ animationDelay: '120ms' }}>
-          <QR text={joinUrl} className="h-52 w-52 rounded-lg lg:h-64 lg:w-64" />
+          <p data-join-code className="num mt-2 text-[clamp(4rem,11vw,9rem)] font-semibold leading-none tracking-[-0.02em]">{fmtCode(view.code)}</p>
         </div>
       </div>
-      <div className="mt-14">
+      <div className="animate-fade-up col-span-2 row-span-2 flex flex-col items-center justify-center gap-4 rounded-3xl bg-surface p-6 shadow-card" style={{ animationDelay: '80ms' }}>
+        <div className="rounded-2xl bg-white p-3"><QR text={joinUrl} className="h-44 w-44 rounded-md lg:h-56 lg:w-56" /></div>
+        <p className="t-body text-center text-ink-3">Point your phone camera here</p>
+      </div>
+      <div className="animate-fade-up col-span-3 flex min-h-0 flex-col rounded-3xl bg-surface p-6 shadow-card" style={{ animationDelay: '160ms' }}>
         <p className="t-body mb-4 flex items-center gap-2.5 text-ink-2">
-          {view.participants.length === 0 ? (
-            <><LiveDot /> Waiting for students to join…</>
-          ) : (
-            <><Users className="h-4 w-4" /><span className="num font-semibold text-ink">{view.participants.length}</span> joined</>
-          )}
+          {n === 0 ? <><LiveDot /> Waiting for students to join…</> : <><Users className="h-4 w-4" /> Who’s here</>}
         </p>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap content-start gap-2 overflow-y-auto">
           {view.participants.map((p) => (
-            <span key={p.id} className={`animate-pop group inline-flex h-11 items-center gap-2 rounded-xl pl-2 pr-4 text-[18px] font-medium ${p.connected ? 'bg-surface shadow-card' : 'bg-surface-2 text-ink-3'}`}>
+            <span key={p.id} className={`animate-pop group inline-flex h-11 items-center gap-2 rounded-xl pl-2 pr-4 text-[18px] font-medium ${p.connected ? 'bg-surface-2' : 'bg-surface-2 text-ink-3'}`}>
               <Avatar id={p.avatar} size={28} />
               {p.nickname}
               <span className="-mr-2.5 ml-0.5 hidden items-center group-hover:flex">
-                <button onClick={() => onReset(p.id)} className="rounded-md p-1 text-ink-3 hover:bg-surface-2 hover:text-ink" aria-label={`Reset the name of ${p.nickname}`} title="Replace with a neutral name">
+                <button onClick={() => onReset(p.id)} className="rounded-md p-1 text-ink-3 hover:bg-surface-3 hover:text-ink" aria-label={`Reset the name of ${p.nickname}`} title="Replace with a neutral name">
                   <RotateCcw className="h-4 w-4" />
                 </button>
                 <button onClick={() => onKick(p.id)} className="rounded-md p-1 text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label={`Remove ${p.nickname}`} title="Remove from session">
@@ -263,6 +262,13 @@ function Lobby({ view, joinUrl, joinHost, onKick, onReset }: { view: HostView; j
               </span>
             </span>
           ))}
+        </div>
+      </div>
+      <div className="animate-fade-up col-span-1 flex flex-col justify-between rounded-3xl bg-ink p-6 text-ink-inverse shadow-card" style={{ animationDelay: '240ms' }}>
+        <Users className="h-5 w-5 opacity-70" />
+        <div>
+          <Big value={String(n)} />
+          <p className="mt-1 text-[15px] opacity-70">{n === 1 ? 'student' : 'students'}</p>
         </div>
       </div>
     </div>
@@ -277,13 +283,26 @@ function Row({ i, children }: { i: number; children: React.ReactNode }) {
   );
 }
 
+/** Words arrive one after another, blurred then sharp; one motion, then still. */
+function Words({ text }: { text: string }) {
+  const words = text.split(/(\s+)/);
+  let k = 0;
+  return (
+    <>
+      {words.map((w, i) =>
+        /^\s+$/.test(w) ? w : <span key={i} className="word" style={{ animationDelay: `${Math.min(k++, 40) * 40}ms` }}>{w}</span>,
+      )}
+    </>
+  );
+}
+
 function SlideHeading({ slide, right }: { slide: Slide; right?: React.ReactNode }) {
   const Icon = SLIDE_ICONS[slide.type];
   return (
     <div className="mb-10 flex items-start justify-between gap-8">
       <div className="animate-fade-up">
         <p className="eyebrow mb-4 flex items-center gap-1.5"><Icon className="h-3.5 w-3.5" /> {isScored(slide) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
-        <h1 className="t-display text-balance">{slide.question}</h1>
+        <h1 className="t-display text-balance"><Words text={slide.question} /></h1>
       </div>
       {right}
     </div>
@@ -361,56 +380,56 @@ function CorrectBoard({ round, slide }: { round: RoundSummary; slide: Slide }) {
   const answer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : slide.options[slide.correct ?? 0];
   const total = round.correct.length + round.wrong + round.missed;
   const shown = round.correct.slice(0, 10);
+  const STEP = 260;
+  const [hold, setHold] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setHold(true), shown.length * STEP + 500);
+    return () => clearTimeout(t);
+  }, [shown.length]);
   return (
     <div className="mx-auto flex min-h-full max-w-5xl flex-col px-8 py-10 lg:px-12 lg:py-14">
       <div className="animate-fade-up">
-        <p className="eyebrow mb-4 flex items-center gap-1.5"><Check className="h-3.5 w-3.5" /> Correct answers</p>
+        <p className="eyebrow mb-4 flex items-center gap-1.5"><Check className="h-4 w-4" /> Correct answers</p>
         <h1 className="t-display">
           <span className="num">{round.correct.length}</span> of <span className="num">{total}</span> got it right
         </h1>
         <p className="mt-4 text-[22px] text-ink-2">
           Answer <span className="font-semibold text-good">{answer}</span>
-          {round.speedBonus && round.correct.length > 0 && (
-            <> · fastest <span className="font-semibold text-ink">{round.correct[0].nickname}</span> in <span className="num">{seconds(round.correct[0].ms)}</span></>
-          )}
         </p>
       </div>
 
       {shown.length === 0 ? (
         <p className="mt-20 text-center text-[26px] text-ink-3">Nobody got this one.</p>
       ) : (
-        <ol className="mt-12 space-y-2.5">
-          {shown.map((c, i) => <CorrectRow key={c.id} pos={i + 1} entry={c} delay={i * 140} speedBonus={round.speedBonus} />)}
+        <ol className="mt-10">
+          {shown.map((c, i) => <CorrectRow key={c.id} pos={i + 1} entry={c} delay={i * STEP} speedBonus={round.speedBonus} fastest={hold && i === 0 && round.speedBonus} />)}
         </ol>
       )}
       {round.correct.length > shown.length && <p className="mt-4 text-center text-ink-3">+ {round.correct.length - shown.length} more</p>}
       <p className="num mt-auto pt-10 text-[14px] text-ink-3">
-        {round.wrong} wrong · {round.missed} didn’t answer · {round.speedBonus ? 'faster answers earn up to 1000 points' : '1000 points per correct answer'}
+        {round.wrong} wrong, {round.missed} didn’t answer. {round.speedBonus ? 'Faster answers earn up to 1000 points.' : '1000 points per correct answer.'}
       </p>
     </div>
   );
 }
 
-function CorrectRow({ pos, entry, delay, speedBonus }: { pos: number; entry: RoundSummary['correct'][number]; delay: number; speedBonus: boolean }) {
+function CorrectRow({ pos, entry, delay, speedBonus, fastest }: { pos: number; entry: RoundSummary['correct'][number]; delay: number; speedBonus: boolean; fastest: boolean }) {
   const [go, setGo] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setGo(true), delay + 150);
+    const t = setTimeout(() => setGo(true), delay + 200);
     return () => clearTimeout(t);
   }, [delay]);
-  const points = useCountUp(0, entry.points, go, 900);
+  const points = useCountUp(0, entry.points, go, 800);
   return (
-    <li className="flex items-center gap-5" style={{ animation: `slideIn .4s ${delay}ms var(--ease-out-quint) both` }}>
-      <span className="num w-8 text-right text-[22px] text-ink-3">{pos}</span>
-      <div className="relative h-[60px] flex-1 overflow-hidden rounded-2xl bg-surface shadow-card">
-        <div className="absolute inset-y-0 left-0 bg-good-soft transition-[width] duration-[900ms] ease-[var(--ease-out-quint)]" style={{ width: go ? `${(entry.points / 1000) * 100}%` : '0%' }} />
-        <div className="relative flex h-full items-center justify-between px-5 text-[26px]">
-          <span className="flex items-center gap-3 font-medium"><Avatar id={entry.avatar} size={34} />{entry.nickname}</span>
-          <span className="flex items-center gap-6">
-            {speedBonus && <span className="num flex items-center gap-1.5 text-lg text-ink-2"><Zap className="h-4 w-4" />{seconds(entry.ms)}</span>}
-            <span className="num w-24 text-right font-semibold text-good">+{points}</span>
-          </span>
-        </div>
+    <li className={`relative transition-[background-color,box-shadow,transform] duration-500 ${fastest ? 'rounded-2xl bg-surface shadow-float -translate-y-1' : ''}`} style={{ animation: `fade-up .4s ${delay}ms var(--ease-out-quint) both` }}>
+      <div className="flex items-center gap-5 px-4 py-3.5 text-[28px]">
+        <span className="num w-8 text-right text-[20px] text-ink-3">{pos}</span>
+        <Avatar id={entry.avatar} size={40} />
+        <span className="flex-1 font-medium">{entry.nickname}{fastest && <span className="ml-3 inline-flex items-center gap-1 align-middle text-[16px] font-medium text-accent"><Zap className="h-4 w-4" /> fastest</span>}</span>
+        {speedBonus && <span className="num text-lg text-ink-2">{seconds(entry.ms)}</span>}
+        <span className="num w-24 text-right font-semibold text-good">+{points}</span>
       </div>
+      {!fastest && <span className="rule-draw absolute inset-x-4 bottom-0 h-px bg-line-strong" style={{ animationDelay: `${delay + 150}ms` }} />}
     </li>
   );
 }
@@ -464,6 +483,11 @@ function LeaderRow({ entry, max, top, live }: { entry: RankEntry; max: number; t
             <Avatar id={entry.avatar} size={34} />
             {entry.nickname}
             {live && entry.rank === 1 && <Crown className="h-5 w-5 text-warn" />}
+            {live && (entry.streak ?? 0) >= 3 && (
+              <span className="num animate-pop ml-1 inline-flex items-center gap-0.5 rounded-md bg-warn-soft px-1.5 py-0.5 text-[14px] font-semibold text-warn" title={`${entry.streak} correct in a row`}>
+                <Flame className="h-4 w-4" />{entry.streak}
+              </span>
+            )}
           </span>
           <span className="flex items-center gap-4">
             {gained > 0 && (

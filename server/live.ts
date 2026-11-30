@@ -675,7 +675,21 @@ export class LiveManager {
       ...r,
       gained: gained.get(r.id) ?? 0,
       prevRank: before.get(r.id) ?? r.rank,
+      streak: this.streakFor(s, r.id),
     }));
+  }
+
+  /** How many scored questions in a row, ending at the current one, this student answered correctly. */
+  private streakFor(s: Live, pid: string): number {
+    let n = 0;
+    for (let i = s.index; i >= 0; i--) {
+      const slide = s.slides[i];
+      if (!slide || !isScored(slide)) continue;
+      if (!s.scored.has(slide.id)) continue;
+      if (this.answersFor(s, slide.id).get(pid)?.correct) n++;
+      else break;
+    }
+    return n;
   }
 
   private roundSummary(s: Live, slide: Slide) {

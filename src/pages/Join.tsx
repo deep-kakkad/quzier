@@ -382,7 +382,7 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
 
   if (answered !== null)
     return (
-      <Center icon={Check} tone="good" title="Answer received" text={describe(slide, answered)}
+      <Center icon={DrawnCheck} tone="good" title="Answer received" text={describe(slide, answered)}
         extra={left !== null ? <TimerRing left={left} total={slide.timer} size={64} /> : null} />
     );
 
@@ -427,7 +427,7 @@ function ChoiceInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: nu
           key={i}
           onClick={() => onSubmit(i)}
           style={{ animation: `fade-up .4s ${i * 50}ms var(--ease-out-quint) both` }}
-          className={`flex items-center gap-3.5 rounded-2xl bg-surface px-4 text-left text-[17px] font-medium shadow-card transition-[transform,box-shadow] duration-150 active:scale-[0.98] active:shadow-none ${tall ? 'min-h-[76px]' : 'min-h-[64px]'}`}
+          className={`clay flex items-center gap-3.5 px-4 text-left text-[17px] font-medium ${tall ? 'min-h-[76px]' : 'min-h-[64px]'}`}
         >
           <span className="num grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[15px] font-semibold text-white" style={{ background: optionColor(i) }}>{letter(i)}</span>
           <span className="py-3">{o}</span>
@@ -502,6 +502,22 @@ function TypeInput({ onSubmit }: { onSubmit: (v: string) => void }) {
   );
 }
 
+/** Score in the header: counts up to the new total and flashes once when it changes. */
+function ScorePill({ score }: { score: number }) {
+  const prev = useRef(score);
+  const [from, setFrom] = useState(score);
+  const [key, setKey] = useState(0);
+  useEffect(() => {
+    if (prev.current !== score) {
+      setFrom(prev.current);
+      setKey((k) => k + 1);
+      prev.current = score;
+    }
+  }, [score]);
+  const shown = useCountUp(from, score, true, 900);
+  return <span key={key} className={`num rounded-md bg-surface px-1.5 py-0.5 text-[12px] text-ink-2 shadow-card ${key ? 'pill-flash' : ''}`}>{shown.toLocaleString()}</span>;
+}
+
 function Shell({ children, nickname, avatar, score, rank, offline, theme }: { children: ReactNode; nickname?: string; avatar?: number; score?: number; rank?: number | null; offline?: boolean; theme?: string }) {
   return (
     <div className="theme-bg flex min-h-dvh flex-col bg-canvas px-4 text-ink" data-slide-theme={theme}>
@@ -511,7 +527,7 @@ function Shell({ children, nickname, avatar, score, rank, offline, theme }: { ch
           <span className="flex items-center gap-2 text-[14px] font-medium">
             {avatar !== undefined && <Avatar id={avatar} size={24} />}
             {nickname}
-            {rank != null && score != null && <span className="num rounded-md bg-surface px-1.5 py-0.5 text-[12px] text-ink-2 shadow-card">{score.toLocaleString()}</span>}
+            {rank != null && score != null && <ScorePill score={score} />}
           </span>
         )}
       </header>
@@ -528,7 +544,16 @@ const TONES = {
   gold: 'bg-warn-soft text-warn',
 };
 
-function Center({ icon: Icon, title, text, extra, tone = 'neutral', spin }: { icon: LucideIcon; title: string; text?: string; extra?: ReactNode; tone?: keyof typeof TONES; spin?: boolean }) {
+/** A check mark that draws itself when an answer is accepted. */
+function DrawnCheck({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.25} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d="M4 12.5l5 5L20 6.5" className="check-draw" />
+    </svg>
+  );
+}
+
+function Center({ icon: Icon, title, text, extra, tone = 'neutral', spin }: { icon: LucideIcon | ((p: { className?: string }) => ReactNode); title: string; text?: string; extra?: ReactNode; tone?: keyof typeof TONES; spin?: boolean }) {
   return (
     <div className="animate-pop flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-10 text-center">
       <span className={`mb-3 grid h-[72px] w-[72px] place-items-center rounded-[22px] ${TONES[tone]}`}>
