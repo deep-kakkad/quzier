@@ -168,6 +168,9 @@ select.input {
 .animate-rise { transform-origin: bottom; animation: rise 0.8s var(--ease-out-quint) both; }
 .animate-fade-up { animation: fade-up 0.4s var(--ease-out-quint) both; }
 .animate-sheet { animation: sheet-in 0.26s var(--ease-out-quint) both; }
+/* Tailwind v4 no longer gives buttons a pointer cursor; restore it for every enabled control. */
+button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], label[for], summary { cursor: pointer; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
