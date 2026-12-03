@@ -81,3 +81,7 @@ Any single host that supports WebSockets (Render, Railway, Fly.io, a VPS) can al
 - **Phase 2:** rating scale, ranking, type-the-answer, image slides, Q&A with upvotes, emoji reactions,
   "I'm confused" meter, hide answers, dots chart, folders, duplicate deck
 - **Phase 3:** PDF report export, richer reports, theme presets + custom colours, light/dark toggle
+
+## Paste a quiz (AI import)
+
+“Paste a quiz” on the dashboard (and under “Add slide” in the editor) turns pasted questions, options and answers into slides. Without an API key a built-in reader handles numbered questions, lettered options, starred or “Answer:” answers, True/False and typed answers. Set `ANTHROPIC_API_KEY` on the server (Render → Environment) and Claude reads any layout instead.

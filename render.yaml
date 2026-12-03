@@ -17,5 +17,7 @@ services:
       - key: SESSION_SECRET
         generateValue: true
       # The Netlify front end's URL, so its browsers may open live sockets here.
+      - key: ANTHROPIC_API_KEY # optional: enables Claude for “Paste a quiz”; set in the Render dashboard
+        sync: false
       - key: ALLOWED_ORIGINS
-        value: https://classpulse-d7h2.netlify.app
+        value: https://deepmeter.netlify.app

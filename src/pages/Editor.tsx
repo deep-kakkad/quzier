@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plus, Share2, Trash2, X, Zap } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plus, Share2, Trash2, WandSparkles, X, Zap } from 'lucide-react';
 import { api } from '../lib/api';
 import { optionColor, letter } from '../lib/colors';
 import { SLIDE_ICONS } from '../lib/slideIcons';
@@ -8,6 +8,7 @@ import { Field, Segmented, Switch, useDialog } from '../components/ui';
 import ThemePicker from '../components/ThemePicker';
 import SharePanel from '../components/SharePanel';
 import { Menu } from '../components/ui';
+import ImportDialog from '../components/ImportDialog';
 import {
   MAX_IMAGE_CHARS,
   SLIDE_LABELS,
@@ -107,6 +108,7 @@ export default function Editor() {
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef<Presentation | null>(null);
   const addRef = useRef<HTMLDivElement>(null);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => {
     api<Presentation>(`/presentations/${id}`).then((p) => {
@@ -287,6 +289,13 @@ export default function Editor() {
                     </div>
                   </div>
                 ))}
+                <button role="menuitem" onClick={() => { setAdding(false); setImporting(true); }} className="mt-1 flex w-full items-center gap-3 rounded-xl border-t border-line px-2.5 py-2.5 text-left transition-colors hover:bg-surface-2">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><WandSparkles className="h-4 w-4" /></span>
+                  <span className="min-w-0">
+                    <span className="block text-[14px] font-medium">Paste a quiz</span>
+                    <span className="block text-[12px] text-ink-2">Questions, options and answers become slides</span>
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -329,6 +338,16 @@ export default function Editor() {
         {/* Inspector */}
         {slide && <Inspector slide={slide} setSlide={setSlide} />}
       </div>
+      {importing && (
+        <ImportDialog
+          mode="append"
+          onClose={() => setImporting(false)}
+          onDone={(r) => {
+            update((p) => ({ ...p, slides: [...p.slides, ...r.slides] }));
+            setImporting(false);
+          }}
+        />
+      )}
     </div>
   );
 }

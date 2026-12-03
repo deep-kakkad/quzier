@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Check, Copy, Folder as FolderIcon, FolderInput, LayoutGrid, Link2, LogOut, MoreHorizontal, Pencil, Play, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, Folder as FolderIcon, FolderInput, LayoutGrid, Link2, LogOut, MoreHorizontal, Pencil, Play, Plus, Trash2, WandSparkles } from 'lucide-react';
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/hooks';
 import Logo from '../components/Logo';
 import { EmptyState, LiveDot, Menu, menuItem, useDialog } from '../components/ui';
+import ImportDialog from '../components/ImportDialog';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { themeMeta } from '../lib/themes';
 import { SLIDE_LABELS, newSlide, type Folder, type PresentationSummary, type SessionSummary, type ShareInfo, type Slide } from '../../shared/types';
@@ -40,6 +41,7 @@ export default function Dashboard() {
   const [busy, setBusy] = useState<string | null>(null);
   const nav = useNavigate();
   const dialog = useDialog();
+  const [importing, setImporting] = useState(false);
 
   const load = () => {
     api<PresentationSummary[]>('/presentations').then(setItems);
@@ -69,6 +71,11 @@ export default function Dashboard() {
       ? { title: 'Sample: Fractions review', slides: sampleSlides(), folderId }
       : { title: 'Untitled presentation', slides: [newSlide('mcq', uid())], folderId };
     const { id } = await api<{ id: string }>('/presentations', { body });
+    nav(`/edit/${id}`);
+  }
+
+  async function createFromImport(r: { title: string; slides: Slide[] }) {
+    const { id } = await api<{ id: string }>('/presentations', { body: { title: r.title, slides: r.slides, folderId } });
     nav(`/edit/${id}`);
   }
 
@@ -144,6 +151,9 @@ export default function Dashboard() {
             <button className="btn-primary" onClick={() => create()} disabled={busy === 'new'}>
               <Plus className="h-4 w-4" strokeWidth={2.5} /> New presentation
             </button>
+            <button className="btn-ghost" onClick={() => setImporting(true)} title="Paste questions, options and answers">
+              <WandSparkles className="h-4 w-4" /> <span className="hidden sm:inline">Paste a quiz</span>
+            </button>
             <button className="btn-ghost btn-icon" onClick={logout} aria-label="Log out" title="Log out"><LogOut className="h-4 w-4" /></button>
           </div>
         </div>
@@ -186,6 +196,7 @@ export default function Dashboard() {
               >
                 <button className="btn-primary" onClick={() => create()}>Create presentation</button>
                 <button className="btn-secondary" onClick={() => create(true)}>Start from a sample quiz</button>
+                <button className="btn-secondary" onClick={() => setImporting(true)}><WandSparkles className="h-4 w-4" /> Paste a quiz</button>
               </EmptyState>
             ) : (
               <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -264,6 +275,7 @@ export default function Dashboard() {
           </section>
         )}
       </main>
+      {importing && <ImportDialog mode="create" onClose={() => setImporting(false)} onDone={createFromImport} />}
     </div>
   );
 }

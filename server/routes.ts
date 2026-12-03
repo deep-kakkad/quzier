@@ -5,6 +5,7 @@ import type { Db } from './db.ts';
 import type { LiveManager } from './live.ts';
 import { checkPassword, clearCookie, isAuthed, issueCookie, issueSocketToken, requireAuth } from './auth.ts';
 import { rank } from './scoring.ts';
+import { MAX_IMPORT_CHARS, aiEnabled, importPlain, importWithAi } from './quizImport.ts';
 import { aggregate } from '../shared/answers.ts';
 import {
   DEFAULT_THEME,
@@ -166,6 +167,25 @@ export function apiRouter(db: Db, live: LiveManager) {
       [id, title, JSON.stringify(slides), folderId, JSON.stringify({ id: cleanTheme(req.body?.theme) })],
     );
     res.status(201).json({ id });
+  });
+
+  /** Whether pasted-quiz import uses Claude (needs ANTHROPIC_API_KEY on the server). */
+  r.get('/import/status', (_req, res) => res.json({ ai: aiEnabled() }));
+
+  /** Turn pasted questions, options and answers into slides. Nothing is saved; the client creates or extends a deck. */
+  r.post('/import', async (req, res) => {
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    if (!text) return res.status(400).json({ error: 'Paste some questions first' });
+    if (text.length > MAX_IMPORT_CHARS) return res.status(400).json({ error: `Keep it under ${MAX_IMPORT_CHARS.toLocaleString()} characters` });
+    try {
+      const out = aiEnabled() ? await importWithAi(text) : importPlain(text);
+      const slides = cleanSlides(out.slides) ?? [];
+      if (!slides.length) return res.status(422).json({ error: 'No questions found. Put each question on its own line with its options beneath it and an "Answer:" line.' });
+      res.json({ title: out.title.slice(0, 120), slides, ai: aiEnabled() });
+    } catch (e) {
+      console.error('import failed', e);
+      res.status(502).json({ error: e instanceof Error ? e.message : 'Import failed' });
+    }
   });
 
   r.post('/presentations/:id/duplicate', async (req, res) => {
