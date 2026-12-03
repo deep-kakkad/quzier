@@ -1,6 +1,6 @@
 // Answer validation, correctness and aggregation for every slide type.
 // Shared by the live server, the results API and (for display) the browser.
-import { MAX_SKETCH_CHARS, isChoice, type AnswerValue, type Slide, type SlideResult, type TextGroup } from './types.ts';
+import { MAX_SKETCH_CHARS, correctSet, isChoice, isMulti, type AnswerValue, type Slide, type SlideResult, type TextGroup } from './types.ts';
 
 export const MAX_TEXT_ANSWER = 60;
 
@@ -20,6 +20,11 @@ const isPerm = (v: number[], n: number) =>
 
 /** Checks a submitted answer against the slide. Returns the cleaned value, or null if invalid. */
 export function validateAnswer(slide: Slide, raw: unknown): AnswerValue | null {
+  if (isMulti(slide)) {
+    if (!Array.isArray(raw)) return null;
+    const v = [...new Set(raw.map(Number))].sort((a, b) => a - b);
+    return v.length && v.every((x) => Number.isInteger(x) && x >= 0 && x < slide.options.length) ? v : null;
+  }
   if (isChoice(slide.type)) {
     const v = Number(raw);
     return Number.isInteger(v) && v >= 0 && v < slide.options.length ? v : null;
@@ -49,7 +54,12 @@ export function validateAnswer(slide: Slide, raw: unknown): AnswerValue | null {
 
 /** true/false for scored slides, null for polls. */
 export function isCorrect(slide: Slide, value: AnswerValue): boolean | null {
+  if (isMulti(slide)) {
+    const want = correctSet(slide);
+    return Array.isArray(value) && value.length === want.length && want.every((i) => value.includes(i));
+  }
   if (slide.type === 'quiz' || slide.type === 'tf' || (slide.type === 'mcq' && typeof slide.correct === 'number')) return value === slide.correct;
+  if (slide.type === 'rank' && slide.graded) return Array.isArray(value) && value.every((item, pos) => item === pos);
   if (slide.type === 'type') {
     const n = normalizeText(String(value));
     return (slide.accepted ?? []).some((a) => normalizeText(a) === n && n !== '');
@@ -118,6 +128,9 @@ export function aggregate(slide: Slide, values: AnswerValue[], hiddenKeys: Itera
     return { kind: 'text', correctCount, total: values.length, groups: list };
   }
   const counts = slide.options.map(() => 0);
-  for (const v of values) if (typeof v === 'number' && counts[v] !== undefined) counts[v]++;
+  for (const v of values) {
+    if (typeof v === 'number' && counts[v] !== undefined) counts[v]++;
+    else if (Array.isArray(v)) for (const i of v) if (counts[i] !== undefined) counts[i]++;
+  }
   return { kind: 'choice', counts };
 }

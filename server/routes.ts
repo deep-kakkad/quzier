@@ -60,10 +60,18 @@ export function cleanSlides(input: unknown): Slide[] | null {
       const c = Number(r.correct);
       slide.correct = Number.isInteger(c) && c >= 0 && c < options.length ? c : 0;
     }
+    if (type === 'quiz' && r.multi === true) {
+      const raw = Array.isArray(r.corrects) ? r.corrects.map(Number) : [];
+      const corrects = [...new Set(raw.filter((c) => Number.isInteger(c) && c >= 0 && c < options.length))].sort((a, b) => a - b);
+      slide.multi = true;
+      slide.corrects = corrects.length ? corrects : [slide.correct ?? 0];
+      slide.correct = slide.corrects[0];
+    }
     if (type === 'mcq' && r.correct !== undefined && r.correct !== null) {
       const c = Number(r.correct);
       if (Number.isInteger(c) && c >= 0 && c < options.length) slide.correct = c;
     }
+    if (type === 'rank' && r.graded === true) slide.graded = true;
     if (isScored(slide) && typeof r.explanation === 'string' && r.explanation.trim()) slide.explanation = clean(r.explanation, 240);
     if (type === 'type') {
       const acc = Array.isArray(r.accepted) ? r.accepted.map((a) => clean(a, 60)) : [];

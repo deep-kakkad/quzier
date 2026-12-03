@@ -18,24 +18,28 @@ const SlideOut = z.object({
   options: z.array(z.string()),
   /** Index into options for quiz/tf/graded mcq; -1 when there is no correct answer. */
   correct: z.number().int(),
+  /** Every correct index when a quiz question has more than one correct option ("select all that apply"); otherwise empty. */
+  corrects: z.array(z.number().int()),
   /** Accepted answers for 'type' questions. */
   accepted: z.array(z.string()),
   explanation: z.string(),
   /** Heading body text. */
   body: z.string(),
+  /** rank only: true when the text gives the correct order (options must then be listed in that order). */
+  graded: z.boolean(),
 });
 const DeckOut = z.object({ title: z.string(), slides: z.array(SlideOut) });
 
 const SYSTEM = `You convert a teacher's pasted text into slides for a live classroom quiz app called ClassPulse.
 
 Slide types:
-- quiz: one correct option among 2-8 options (the default for any question with options and a known answer).
+- quiz: one correct option among 2-8 options (the default for any question with options and a known answer). If several options are correct ("select all that apply", several marked answers), list all of them in corrects and put the first in correct.
 - tf: a true/false statement; options are exactly ["True","False"]; correct is 0 for true, 1 for false.
 - type: a short typed answer with no options; put the accepted spellings in accepted.
 - mcq: an opinion poll with options and no correct answer (correct = -1). Use only when the text clearly has no right answer.
 - ynm: Yes / No / Maybe poll (options exactly ["Yes","No","Maybe"], correct = -1).
 - scale: a rating statement, options = statements to rate (correct = -1).
-- rank: items to put in order, options = items (correct = -1).
+- rank: items to put in order, options = items (correct = -1). If the text gives the right order, list the options in that order and set graded = true; otherwise graded = false.
 - heading: a section title; body holds any subtitle text.
 
 Rules: keep the teacher's wording and order; strip numbering and option letters from the text; the answer may be given as a letter, the option text, an asterisk, a check mark, or "Answer:" lines. If an answer key is given at the end, match it to the questions by number. Put any explanation or rationale for a question in explanation (one or two sentences, may be empty). If the text has a title, use it; otherwise write a short title from the subject. Unused fields are empty strings, empty arrays, or -1.`;
@@ -78,7 +82,12 @@ function toSlide(s: z.infer<typeof SlideOut>): Slide | null {
     }
     case 'quiz':
       if (options.length < 2) return null;
-      return { ...base, type: 'quiz', options, correct: s.correct >= 0 && s.correct < options.length ? s.correct : 0, timer: 20, chart: 'bars', ...(s.explanation.trim() && { explanation: s.explanation.trim() }) };
+      {
+        const corrects = [...new Set(s.corrects.filter((c) => c >= 0 && c < options.length))].sort((a, b) => a - b);
+        const explanation = s.explanation.trim() ? { explanation: s.explanation.trim() } : {};
+        if (corrects.length > 1) return { ...base, type: 'quiz', options, multi: true, corrects, correct: corrects[0], timer: 20, chart: 'bars', ...explanation };
+        return { ...base, type: 'quiz', options, correct: s.correct >= 0 && s.correct < options.length ? s.correct : corrects[0] ?? 0, timer: 20, chart: 'bars', ...explanation };
+      }
     case 'mcq':
       if (options.length < 2) return null;
       return { ...base, type: 'mcq', options, timer: 0, chart: 'bars', ...(s.correct >= 0 && s.correct < options.length && { correct: s.correct }) };
@@ -88,7 +97,7 @@ function toSlide(s: z.infer<typeof SlideOut>): Slide | null {
       return { ...base, type: 'scale', options: options.length ? options : [base.question], scaleMax: 5, scaleLabels: ['Strongly disagree', 'Strongly agree'] };
     case 'rank':
       if (options.length < 2) return null;
-      return { ...base, type: 'rank', options };
+      return { ...base, type: 'rank', options, ...(s.graded && { graded: true, timer: 30, ...(s.explanation.trim() && { explanation: s.explanation.trim() }) }) };
   }
 }
 
@@ -141,7 +150,7 @@ export function importPlain(text: string): { title: string; slides: Slide[] } {
     let question = '';
     let num: number | null = null;
     const options: string[] = [];
-    let correct: number | null = null;
+    const picks: number[] = [];
     let answerText: string | null = null;
     let explanation = '';
     for (const line of block) {
@@ -164,7 +173,7 @@ export function importPlain(text: string): { title: string; slides: Slide[] } {
         let text = o[2];
         const marked = /^\*|\*$|✓|✔|\(correct\)/i.test(text);
         text = text.replace(/^\*\s*|\s*\*$|✓|✔|\(correct\)/gi, '').trim();
-        if (marked) correct = options.length;
+        if (marked) picks.push(options.length);
         options.push(text);
         continue;
       }
@@ -180,16 +189,23 @@ export function importPlain(text: string): { title: string; slides: Slide[] } {
     qn++;
     const keyed = key.get(num ?? qn);
     const ans = answerText ?? keyed ?? null;
-    if (ans !== null && correct === null && options.length) {
-      const letter = ans.trim().match(/^[([]?([A-Ha-h1-8])[)\].]?$/);
-      if (letter) {
-        const ch = letter[1].toUpperCase();
-        correct = /\d/.test(ch) ? Number(ch) - 1 : ch.charCodeAt(0) - 65;
+    if (ans !== null && !picks.length && options.length) {
+      // "B", "b)", "A, C", "A and D", "1 3", or the option text itself.
+      const parts = ans.trim().split(/\s*(?:,|&|\band\b|\s)\s*/i).filter(Boolean);
+      const letters = parts.map((part) => part.match(/^[([]?([A-Ha-h1-8])[)\].]?$/)?.[1]);
+      if (parts.length && letters.every(Boolean)) {
+        for (const l of letters as string[]) {
+          const ch = l.toUpperCase();
+          const i = /\d/.test(ch) ? Number(ch) - 1 : ch.charCodeAt(0) - 65;
+          if (i < options.length && !picks.includes(i)) picks.push(i);
+        }
       } else {
         const i = options.findIndex((o) => o.toLowerCase() === ans.trim().toLowerCase());
-        if (i >= 0) correct = i;
+        if (i >= 0) picks.push(i);
       }
     }
+    picks.sort((a, b) => a - b);
+    const correct: number | null = picks.length ? picks[0] : null;
     const id = crypto.randomUUID();
     const ex = explanation ? { explanation: explanation.slice(0, 240) } : {};
     const isTf = options.length === 2 && options.every((o) => /^(true|false)$/i.test(o));
@@ -197,7 +213,8 @@ export function importPlain(text: string): { title: string; slides: Slide[] } {
       const falseAns = isTf ? correct === 1 : /^f/i.test(ans!.trim());
       slides.push({ id, type: 'tf', question, options: ['True', 'False'], correct: falseAns ? 1 : 0, timer: 20, chart: 'bars', ...ex });
     } else if (options.length >= 2 && correct !== null && correct >= 0 && correct < options.length) {
-      slides.push({ id, type: 'quiz', question, options: options.slice(0, 8), correct, timer: 20, chart: 'bars', ...ex });
+      const multi = picks.length > 1 ? { multi: true, corrects: picks.filter((i) => i < 8) } : {};
+      slides.push({ id, type: 'quiz', question, options: options.slice(0, 8), correct, timer: 20, chart: 'bars', ...multi, ...ex });
     } else if (options.length >= 2) {
       slides.push({ id, type: 'mcq', question, options: options.slice(0, 8), timer: 0, chart: 'bars' });
     } else if (ans) {

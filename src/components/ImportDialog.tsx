@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Sparkles, WandSparkles } from 'lucide-react';
 import type { Slide } from '../../shared/types';
-import { SLIDE_LABELS } from '../../shared/types';
+import { SLIDE_LABELS, correctSet } from '../../shared/types';
 import { api } from '../lib/api';
 
 const EXAMPLE = `Fractions review
@@ -99,9 +99,10 @@ export default function ImportDialog({ onDone, onClose, mode }: { onDone: (r: Im
                     <span className="block truncate text-[14px] font-medium">{s.question || '(untitled)'}</span>
                     <span className="block truncate text-[12px] text-ink-2">
                       {SLIDE_LABELS[s.type]}
-                      {s.type === 'quiz' || s.type === 'tf' ? ` · answer: ${s.options[s.correct ?? 0]}` : ''}
+                      {s.type === 'quiz' || s.type === 'tf' ? ` · answer: ${correctSet(s).map((i) => s.options[i]).join(' + ')}` : ''}
                       {s.type === 'type' ? ` · accepts: ${s.accepted?.join(', ')}` : ''}
                       {s.type === 'mcq' ? ` · ${s.options.length} options, no correct answer` : ''}
+                      {s.type === 'rank' && s.graded ? ' · graded, in the listed order' : ''}
                     </span>
                   </span>
                 </li>

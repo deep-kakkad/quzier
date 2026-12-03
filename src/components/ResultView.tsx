@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { EyeOff, RotateCcw, X } from 'lucide-react';
+import { Check, EyeOff, RotateCcw, X } from 'lucide-react';
 import { Avatar } from '../lib/avatars';
 import BarChart from './BarChart';
 import DotsChart from './DotsChart';
 import { optionTint } from '../lib/colors';
-import { isQuiz, isScored, type Slide, type SlideResult } from '../../shared/types';
+import { correctSet, isQuiz, isScored, type Slide, type SlideResult } from '../../shared/types';
 
 interface Props {
   slide: Slide;
@@ -20,7 +20,7 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
   const xl = size === 'xl';
   if (result.kind === 'draw') return <SketchMosaic items={result.items} xl={xl} url={sketchUrl ?? (() => '')} />;
   if (result.kind === 'choice') {
-    const correct = isScored(slide) ? slide.correct : undefined;
+    const correct = isScored(slide) ? correctSet(slide) : undefined;
     return slide.chart === 'dots' ? (
       <DotsChart options={slide.options} counts={result.counts} correct={correct} size={size} />
     ) : (
@@ -72,6 +72,12 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
     const n = slide.options.length;
     return (
       <ol className={xl ? 'space-y-3' : 'space-y-2'}>
+        {slide.graded && (
+          <li className={`flex items-center gap-3 rounded-xl bg-good-soft px-5 text-good ${xl ? 'h-14 text-[22px]' : 'h-9 text-[13px]'}`}>
+            <Check className={xl ? 'h-6 w-6' : 'h-4 w-4'} strokeWidth={2.5} />
+            <span className="truncate font-medium">{slide.options.join(' → ')}</span>
+          </li>
+        )}
         {result.order.map((item, pos) => {
           const avg = result.avgRank[item];
           const strength = avg == null ? 0 : (n - avg + 1) / n;

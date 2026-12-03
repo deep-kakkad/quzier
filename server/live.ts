@@ -29,6 +29,7 @@ import {
   type JoinStatus,
   type RecapItem,
   type ShareInfo,
+  correctSet,
 } from '../shared/types.ts';
 
 const themeId = (t: unknown): ThemeId => {
@@ -719,9 +720,9 @@ export class LiveManager {
       if (!isScored(slide) || !s.visited.has(slide.id)) continue;
       const answers = this.answersFor(s, slide.id);
       const mine = answers.get(p.id);
-      const correctAnswer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : (slide.options[slide.correct ?? 0] ?? '');
+      const correctAnswer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : slide.type === 'rank' ? slide.options.join(' → ') : correctSet(slide).map((i) => slide.options[i] ?? '').join(' + ');
       let myAnswer: string | null = null;
-      if (mine) myAnswer = typeof mine.value === 'number' ? (slide.options[mine.value] ?? '') : String(mine.value);
+      if (mine) myAnswer = typeof mine.value === 'number' ? (slide.options[mine.value] ?? '') : Array.isArray(mine.value) ? mine.value.map((i) => slide.options[i] ?? '').join(slide.type === 'rank' ? ' → ' : ' + ') : String(mine.value);
       let fastest = false;
       if (mine?.correct) {
         const fastestMs = Math.min(...[...answers.entries()].filter(([pid, a]) => a.correct && !s.participants.get(pid)?.kicked).map(([, a]) => a.ms));
@@ -760,6 +761,8 @@ export class LiveManager {
             options: slide.options,
             scaleMax: slide.scaleMax,
             scaleLabels: slide.scaleLabels,
+            multi: slide.multi,
+            graded: slide.graded,
             timer: slide.timer,
           }
         : null,
@@ -770,7 +773,9 @@ export class LiveManager {
         slide && revealed && isScored(slide)
           ? slide.type === 'type'
             ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, accepted: (slide.accepted ?? []).filter(Boolean), explanation: slide.explanation }
-            : { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, correctIndex: slide.correct ?? -1, explanation: slide.explanation, fastest: this.isFastest(s, slide, p) }
+            : slide.type === 'rank'
+              ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, answerText: slide.options.join(' → '), explanation: slide.explanation, fastest: this.isFastest(s, slide, p) }
+            : { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, correctIndex: slide.correct ?? -1, correctIndexes: correctSet(slide), explanation: slide.explanation, fastest: this.isFastest(s, slide, p) }
           : null,
       me: {
         nickname: p.nickname,

@@ -44,8 +44,10 @@ export function LobbyGrid({ me, people }: { me: PlayerView['me']; people: NonNul
 }
 
 // ---------- 4. Reveal on the phone ----------
-export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlide; result: NonNullable<PlayerView['result']>; myAnswer: number | null; me: PlayerView['me'] }) {
-  const { correct, points, ms, correctIndex, explanation, fastest } = result;
+export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlide; result: NonNullable<PlayerView['result']>; myAnswer: number[] | null; me: PlayerView['me'] }) {
+  const { correct, points, ms, explanation, fastest } = result;
+  const right = result.correctIndexes ?? (typeof result.correctIndex === 'number' && result.correctIndex >= 0 ? [result.correctIndex] : []);
+  const mine = myAnswer ?? [];
   const [stage, setStage] = useState(0); // 0 settle, 1 highlight, 2 show points
   useEffect(() => {
     try {
@@ -62,7 +64,7 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
     };
   }, []);
   const shown = useCountUp(0, points, stage >= 2 && correct, 900);
-  const order = slide.options.map((_, i) => i).sort((a, b) => (a === correctIndex ? -1 : b === correctIndex ? 1 : a - b));
+  const order = slide.options.map((_, i) => i).sort((a, b) => Number(right.includes(b)) - Number(right.includes(a)) || a - b);
   return (
     <div className="animate-fade-up flex flex-1 flex-col">
       {correct && <div className={`pointer-events-none fixed inset-0 z-30 ${fastest ? 'flash-fast' : 'flash-good'}`} aria-hidden />}
@@ -77,8 +79,8 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
       </div>
       <div className="grid gap-3">
         {order.map((i, pos) => {
-          const isCorrect = i === correctIndex;
-          const isMine = i === myAnswer;
+          const isCorrect = right.includes(i);
+          const isMine = mine.includes(i);
           const faded = stage >= 1 && !isCorrect && !isMine;
           return (
             <div
@@ -91,6 +93,7 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
               <span className="num grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[15px] font-semibold text-white" style={{ background: optionColor(i) }}>{letter(i)}</span>
               <span className="py-3">{slide.options[i]}</span>
               {isCorrect && <Check className="ml-auto h-5 w-5 text-good" strokeWidth={2.5} />}
+              {isCorrect && slide.multi && !isMine && mine.length > 0 && <span className="text-[12px] font-medium text-ink-2">missed</span>}
               {isMine && !isCorrect && <span className="ml-auto text-[12px] font-medium text-bad">your pick</span>}
             </div>
           );

@@ -4,11 +4,11 @@ import { optionColor, letter } from '../lib/colors';
 interface Props {
   options: string[];
   counts: number[];
-  correct?: number;
+  correct?: number[];
   size?: 'md' | 'xl';
 }
 
-/** Horizontal bars with share and count. The correct answer (quiz) is marked; the others recede. */
+/** Horizontal bars with share and count. Correct answers (quiz) are marked; the others recede. */
 export default function BarChart({ options, counts, correct, size = 'md' }: Props) {
   const total = counts.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...counts);
@@ -18,7 +18,7 @@ export default function BarChart({ options, counts, correct, size = 'md' }: Prop
       {options.map((opt, i) => {
         const n = counts[i] ?? 0;
         const pct = total ? Math.round((100 * n) / total) : 0;
-        const isCorrect = correct === i;
+        const isCorrect = !!correct?.includes(i);
         const faded = correct !== undefined && !isCorrect;
         return (
           <div key={i} className={`transition-opacity duration-500 ${faded ? 'opacity-40' : ''}`}>

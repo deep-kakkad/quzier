@@ -330,6 +330,7 @@ function QaSheet({ view, socket, onClose }: { view: PlayerView; socket: Socket |
 
 function describe(slide: PublicSlide, a: AnswerValue): string {
   if (typeof a === 'number') return `You chose ${letter(a)} · ${slide.options[a]}`;
+  if (slide.multi && Array.isArray(a)) return `You chose ${a.map((i) => letter(i)).join(', ')}`;
   if (typeof a === 'string') return a.startsWith('data:image') ? 'Your sketch is on its way to the screen' : `You answered “${a}”`;
   if (slide.type === 'rank') return a.map((item, i) => `${i + 1}. ${slide.options[item]}`).join('   ');
   return `Your ratings: ${a.join(', ')}`;
@@ -375,7 +376,7 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
   const answered = view.myAnswer ?? pending;
 
   if (view.phase === 'revealed' || view.phase === 'correct') {
-    if (view.result && isChoice(slide.type)) return <RevealCards slide={slide} result={view.result} myAnswer={typeof answered === 'number' ? answered : null} me={view.me} />;
+    if (view.result && isChoice(slide.type)) return <RevealCards slide={slide} result={view.result} myAnswer={typeof answered === 'number' ? [answered] : Array.isArray(answered) ? answered : null} me={view.me} />;
     if (view.result) return <ResultCard result={view.result} slide={slide} answered={answered !== null} me={view.me} />;
     return <Center icon={BarChart3} title="Results are on the screen" text={answered !== null ? describe(slide, answered) : undefined} />;
   }
@@ -418,21 +419,35 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
   );
 }
 
-function ChoiceInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: number) => void }) {
+function ChoiceInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: number | number[]) => void }) {
   const tall = slide.options.length <= 3;
+  const multi = !!slide.multi;
+  const [picked, setPicked] = useState<number[]>([]);
+  const toggle = (i: number) => setPicked((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i].sort((a, b) => a - b)));
   return (
     <div className="grid content-start gap-3">
-      {slide.options.map((o, i) => (
-        <button
-          key={i}
-          onClick={() => onSubmit(i)}
-          style={{ animation: `fade-up .4s ${i * 50}ms var(--ease-out-quint) both` }}
-          className={`clay flex items-center gap-3.5 px-4 text-left text-[17px] font-medium ${tall ? 'min-h-[76px]' : 'min-h-[64px]'}`}
-        >
-          <span className="num grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[15px] font-semibold text-white" style={{ background: optionColor(i) }}>{letter(i)}</span>
-          <span className="py-3">{o}</span>
+      {multi && <p className="t-footnote -mt-2 text-ink-2">Select all that apply, then submit.</p>}
+      {slide.options.map((o, i) => {
+        const on = multi && picked.includes(i);
+        return (
+          <button
+            key={i}
+            onClick={() => (multi ? toggle(i) : onSubmit(i))}
+            aria-pressed={multi ? on : undefined}
+            style={{ animation: `fade-up .4s ${i * 50}ms var(--ease-out-quint) both` }}
+            className={`clay flex items-center gap-3.5 px-4 text-left text-[17px] font-medium ${tall ? 'min-h-[76px]' : 'min-h-[64px]'} ${on ? 'ring-2 ring-ink' : ''}`}
+          >
+            <span className="num grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[15px] font-semibold text-white" style={{ background: optionColor(i) }}>{letter(i)}</span>
+            <span className="py-3">{o}</span>
+            {multi && <span className={`ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-md border-2 ${on ? 'border-ink bg-ink text-ink-inverse' : 'border-line'}`}>{on && <Check className="h-4 w-4" strokeWidth={3} />}</span>}
+          </button>
+        );
+      })}
+      {multi && (
+        <button className="btn-primary mt-1 h-14 text-[17px]" disabled={!picked.length} onClick={() => onSubmit(picked)}>
+          Submit {picked.length ? `${picked.length} answer${picked.length === 1 ? '' : 's'}` : 'answers'}
         </button>
-      ))}
+      )}
     </div>
   );
 }
@@ -466,12 +481,24 @@ function ScaleInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: num
 
 function RankInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: number[]) => void }) {
   const [order, setOrder] = useState<number[]>([]);
+  // A graded ranking lists the items in the right order, so each phone shows them shuffled.
+  const [shown] = useState(() => {
+    const idx = slide.options.map((_, i) => i);
+    if (!slide.graded) return idx;
+    for (let i = idx.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [idx[i], idx[j]] = [idx[j], idx[i]];
+    }
+    if (idx.length > 1 && idx.every((x, i) => x === i)) [idx[0], idx[1]] = [idx[1], idx[0]];
+    return idx;
+  });
   const tap = (i: number) => setOrder((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]));
   const done = order.length === slide.options.length;
   return (
     <div className="space-y-3">
-      <p className="t-footnote">Tap the items in order, favourite first. Tap again to undo.</p>
-      {slide.options.map((o, i) => {
+      <p className="t-footnote">{slide.graded ? 'Tap the items in the correct order, first to last. Tap again to undo.' : 'Tap the items in order, favourite first. Tap again to undo.'}</p>
+      {shown.map((i) => {
+        const o = slide.options[i];
         const pos = order.indexOf(i);
         return (
           <button key={i} onClick={() => tap(i)}
@@ -568,7 +595,7 @@ function Center({ icon: Icon, title, text, extra, tone = 'neutral', spin }: { ic
 
 /** After a quiz question: right/wrong, points counting up, answer time and current position. */
 function ResultCard({ result, slide, answered, me }: { result: NonNullable<PlayerView['result']>; slide: PublicSlide; answered: boolean; me: PlayerView['me'] }) {
-  const { correct, points, ms, correctIndex, accepted, explanation } = result;
+  const { correct, points, ms, correctIndex, accepted, answerText, explanation } = result;
   const shown = useCountUp(0, points, correct, 900, 250);
   return (
     <div className="animate-pop flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-10 text-center">
@@ -583,7 +610,7 @@ function ResultCard({ result, slide, answered, me }: { result: NonNullable<Playe
         </>
       ) : (
         <p className="t-body text-ink-2">
-          Answer <span className="font-medium text-ink">{accepted ? accepted.join(' / ') : `${letter(correctIndex ?? 0)} · ${slide.options[correctIndex ?? 0]}`}</span>
+          Answer <span className="font-medium text-ink">{answerText ?? (accepted ? accepted.join(' / ') : `${letter(correctIndex ?? 0)} · ${slide.options[correctIndex ?? 0]}`)}</span>
         </p>
       )}
       {explanation && <p className="t-body mt-3 max-w-xs rounded-xl bg-surface p-3.5 text-left text-ink-2 shadow-card"><span className="font-medium text-ink">Why: </span>{explanation}</p>}

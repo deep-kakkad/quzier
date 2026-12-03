@@ -4,8 +4,8 @@ export type SlideType =
   | 'mcq' // poll: pick one option
   | 'ynm' // poll: Yes / No / Maybe
   | 'scale' // poll: rate statements 1–5 or 1–10
-  | 'rank' // poll: put items in order
-  | 'quiz' // scored: one correct option
+  | 'rank' // poll: put items in order (graded = the listed order is the answer)
+  | 'quiz' // scored: one correct option, or several with multi ('select all that apply')
   | 'tf' // scored: true / false
   | 'type' // scored: type the answer
   | 'draw' // poll: students sketch an answer
@@ -39,8 +39,14 @@ export interface Slide {
   body?: string;
   /** Answer options (mcq/quiz), statements (scale) or items (rank). Fixed for ynm and tf. */
   options: string[];
-  /** Index of the correct option (quiz and tf only). */
+  /** Index of the correct option (quiz and tf only). For a multi quiz, the first of `corrects`. */
   correct?: number;
+  /** Quiz slides: students pick every option that applies and must match `corrects` exactly. */
+  multi?: boolean;
+  /** Every correct option index for a multi quiz. */
+  corrects?: number[];
+  /** Rank slides: scored, the correct order being the order the items are listed in. Students see them shuffled. */
+  graded?: boolean;
   /** Accepted answers for 'type' slides. Matching ignores case, accents, spaces and punctuation. */
   accepted?: string[];
   /** Quiz slides: one or two sentences shown on students' phones after the reveal. */
@@ -102,7 +108,12 @@ export const SLIDE_LABELS: Record<SlideType, string> = {
 export const isInteractive = (t: SlideType) => t !== 'heading' && t !== 'image';
 export const isQuiz = (t: SlideType) => t === 'quiz' || t === 'tf' || t === 'type';
 /** Scored slides: quiz types, plus a multiple-choice poll with a correct answer set ("graded"). */
-export const isScored = (s: { type: SlideType; correct?: number }) => isQuiz(s.type) || (s.type === 'mcq' && typeof s.correct === 'number');
+export const isScored = (s: { type: SlideType; correct?: number; graded?: boolean }) => isQuiz(s.type) || (s.type === 'mcq' && typeof s.correct === 'number') || (s.type === 'rank' && !!s.graded);
+/** All correct option indexes of a choice slide (empty for polls). */
+export const correctSet = (s: { type: SlideType; correct?: number; multi?: boolean; corrects?: number[] }): number[] =>
+  s.type === 'quiz' && s.multi ? [...(s.corrects ?? [])] : typeof s.correct === 'number' ? [s.correct] : [];
+/** Students pick several options on this slide. */
+export const isMulti = (s: { type: SlideType; multi?: boolean }) => s.type === 'quiz' && !!s.multi;
 /** Slides answered by picking one option, shown as bars or dots. */
 export const isChoice = (t: SlideType) => t === 'mcq' || t === 'ynm' || t === 'quiz' || t === 'tf';
 
@@ -179,6 +190,10 @@ export interface PublicSlide {
   scaleMax?: number;
   scaleLabels?: [string, string];
   imageUrl?: string;
+  /** Quiz: pick every option that applies. */
+  multi?: boolean;
+  /** Rank: scored; items arrive shuffled. */
+  graded?: boolean;
   timer: number;
 }
 
@@ -282,7 +297,7 @@ export interface PlayerView {
   /** This student's answer on the current slide, if any. */
   myAnswer: AnswerValue | null;
   /** Filled in after reveal on quiz slides. */
-  result: { correct: boolean; points: number; ms: number | null; correctIndex?: number; accepted?: string[]; explanation?: string; fastest?: boolean } | null;
+  result: { correct: boolean; points: number; ms: number | null; correctIndex?: number; correctIndexes?: number[]; accepted?: string[]; /** Graded rank: the right order, as text. */ answerText?: string; explanation?: string; fastest?: boolean } | null;
   /** Everyone in the room, while in the lobby (so the phone can show who's here). */
   lobby: { id: string; nickname: string; avatar: number }[] | null;
   /** Personal recap of quiz questions, once the session is over. */

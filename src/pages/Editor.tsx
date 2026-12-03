@@ -9,7 +9,7 @@ import ThemePicker from '../components/ThemePicker';
 import SharePanel from '../components/SharePanel';
 import { Menu } from '../components/ui';
 import ImportDialog from '../components/ImportDialog';
-import {
+import { correctSet, isMulti,
   MAX_IMAGE_CHARS,
   SLIDE_LABELS,
   isChoice,
@@ -27,8 +27,8 @@ const TYPE_HINT: Record<SlideType, string> = {
   mcq: 'Pick one option',
   ynm: 'Quick opinion',
   scale: 'Rate statements',
-  rank: 'Put items in order',
-  quiz: 'One correct answer',
+  rank: 'Put items in order, optionally graded',
+  quiz: 'One or more correct answers',
   tf: 'True or false',
   type: 'Students type it',
   draw: 'Students sketch it',
@@ -55,8 +55,11 @@ function changeType(s: Slide, type: SlideType): Slide {
     options,
     timer: isQuiz(type) && !isQuiz(s.type) ? base.timer : isInteractive(type) ? s.timer : 0,
     correct: type === 'quiz' || type === 'tf' ? Math.min(s.correct ?? 0, options.length - 1) : type === 'mcq' && typeof s.correct === 'number' ? Math.min(s.correct, options.length - 1) : undefined,
+    multi: type === 'quiz' && s.multi ? true : undefined,
+    graded: type === 'rank' && s.graded ? true : undefined,
+    corrects: type === 'quiz' && s.multi ? (s.corrects ?? []).filter((c) => c < options.length) : undefined,
     chart: base.chart ? (s.chart ?? base.chart) : undefined,
-    speedBonus: isQuiz(type) ? (s.speedBonus ?? true) : type === 'mcq' ? s.speedBonus : undefined,
+    speedBonus: isQuiz(type) ? (s.speedBonus ?? true) : type === 'mcq' || type === 'rank' ? s.speedBonus : undefined,
   };
 }
 
@@ -69,6 +72,7 @@ function problems(s: Slide): string[] {
   if (s.type === 'scale' && filled < 1) out.push('Add a statement to rate');
   if (LIST_TYPES.includes(s.type) && s.options.some((o) => !o.trim())) out.push('Fill in or remove empty lines');
   if (s.type === 'type' && !(s.accepted ?? []).some((a) => a.trim())) out.push('Add the correct answer');
+  if (isMulti(s) && !(s.corrects ?? []).length) out.push('Tick at least one correct answer');
   if (s.type === 'image' && !s.imageUrl) out.push('Add an image');
   return out;
 }
@@ -384,10 +388,17 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
       {(slide.type === 'mcq' || slide.type === 'quiz') && (
         <Section>
           <ListEditor
-            label={isScored(slide) ? 'Options · tick the correct one' : 'Options'}
+            label={isMulti(slide) ? 'Options · tick every correct one' : isScored(slide) ? 'Options · tick the correct one' : 'Options'}
             items={slide.options} min={2} max={8} placeholder={(i) => `Option ${i + 1}`}
             marker={(i) =>
-              isScored(slide) ? (
+              isMulti(slide) ? (
+                <input type="checkbox" aria-label={`Option ${letter(i)} is correct`} className="h-4 w-4 accent-[var(--cp-good)]"
+                  checked={(slide.corrects ?? []).includes(i)}
+                  onChange={(e) => {
+                    const corrects = (e.target.checked ? [...(slide.corrects ?? []), i] : (slide.corrects ?? []).filter((c) => c !== i)).sort((a, b) => a - b);
+                    setSlide({ corrects, correct: corrects[0] ?? 0 });
+                  }} />
+              ) : isScored(slide) ? (
                 <input type="radio" name="correct" aria-label={`Option ${letter(i)} is correct`} className="h-4 w-4 accent-[var(--cp-good)]"
                   checked={slide.correct === i} onChange={() => setSlide({ correct: i })} />
               ) : (
@@ -397,9 +408,22 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
             onChange={(options, removed) => {
               const c = slide.correct;
               const correct = typeof c === 'number' && removed !== undefined ? (c === removed ? 0 : c > removed ? c - 1 : c) : c;
-              setSlide({ options, correct });
+              const corrects = removed !== undefined ? (slide.corrects ?? []).filter((x) => x !== removed).map((x) => (x > removed ? x - 1 : x)) : slide.corrects;
+              setSlide({ options, correct: isMulti(slide) ? (corrects?.[0] ?? 0) : correct, corrects });
             }}
           />
+          {slide.type === 'quiz' && (
+            <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
+              <div>
+                <p className="text-[14px] font-medium">Select all that apply</p>
+                <p className="mt-1 text-[12px] leading-snug text-ink-2">
+                  {slide.multi ? 'Several options are correct. Students pick every one and must match the set exactly to score.' : 'One option is correct.'}
+                </p>
+              </div>
+              <Switch label="Select all that apply" checked={!!slide.multi}
+                onChange={(on) => setSlide(on ? { multi: true, corrects: typeof slide.correct === 'number' ? [slide.correct] : [] } : { multi: undefined, corrects: undefined, correct: slide.corrects?.[0] ?? slide.correct ?? 0 })} />
+            </div>
+          )}
           {slide.type === 'mcq' && (
             <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
               <div>
@@ -425,7 +449,16 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
 
       {slide.type === 'rank' && (
         <Section>
-          <ListEditor label="Items to rank" items={slide.options} min={2} max={8} placeholder={(i) => `Item ${i + 1}`} onChange={(options) => setSlide({ options })} />
+          <ListEditor label={slide.graded ? 'Items · list them in the correct order' : 'Items to rank'} items={slide.options} min={2} max={8} placeholder={(i) => `Item ${i + 1}`} onChange={(options) => setSlide({ options })} />
+          <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
+            <div>
+              <p className="text-[14px] font-medium">Grade this question</p>
+              <p className="mt-1 text-[12px] leading-snug text-ink-2">
+                {slide.graded ? 'The order above is the answer. Students see the items shuffled and score for the exact order.' : 'A poll: students rank by preference, no points.'}
+              </p>
+            </div>
+            <Switch label="Grade this question" checked={!!slide.graded} onChange={(on) => setSlide({ graded: on ? true : undefined, speedBonus: on ? (slide.speedBonus ?? true) : undefined, timer: on && !slide.timer ? 30 : slide.timer })} />
+          </div>
         </Section>
       )}
 
@@ -642,7 +675,7 @@ function SlidePreview({ slide }: { slide: Slide }) {
                 {slide.type === 'rank' ? i + 1 : letter(i)}
               </span>
               <span className="truncate text-[15px] font-medium">{o || <span className="text-ink-3">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
-              {isScored(slide) && slide.correct === i && <Check className="ml-auto h-4 w-4 text-good" strokeWidth={2.5} />}
+              {isScored(slide) && correctSet(slide).includes(i) && <Check className="ml-auto h-4 w-4 text-good" strokeWidth={2.5} />}
             </div>
           ))}
         </div>

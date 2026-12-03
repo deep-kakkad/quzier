@@ -56,3 +56,11 @@ test('plain import reads common layouts', () => {
 test('plain import without questions gives no slides', () => {
   assert.equal(importPlain('just a note').slides.length, 0);
 });
+
+test('plain import reads several correct answers', () => {
+  const { slides } = importPlain('1. Which are primes?\nA) 2\nB) 4\nC) 5\nD) 9\nAnswer: A, C\n\n2. Pick the mammals\n- *whale\n- shark\n- *bat');
+  assert.equal(slides[0].multi, true);
+  assert.deepEqual(slides[0].corrects, [0, 2]);
+  assert.equal(slides[0].correct, 0);
+  assert.deepEqual(slides[1].corrects, [0, 2]);
+});

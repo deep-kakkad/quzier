@@ -16,7 +16,7 @@ import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
-import { SLIDE_LABELS, isInteractive, isQuiz, isScored, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
+import { SLIDE_LABELS, correctSet, isInteractive, isQuiz, isScored, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
 
 const fmtCode = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
 type Act = (action: string, extra?: Record<string, unknown>) => void;
@@ -377,7 +377,7 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
 
 /** Who answered correctly, fastest first, with points filling in by speed. */
 function CorrectBoard({ round, slide }: { round: RoundSummary; slide: Slide }) {
-  const answer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : slide.options[slide.correct ?? 0];
+  const answer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : slide.type === 'rank' ? slide.options.join(' → ') : correctSet(slide).map((i) => slide.options[i]).join(' + ');
   const total = round.correct.length + round.wrong + round.missed;
   const shown = round.correct.slice(0, 10);
   const STEP = 260;

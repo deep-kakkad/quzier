@@ -2,7 +2,7 @@ import { Check } from 'lucide-react';
 import { optionColor, letter } from '../lib/colors';
 
 /** One dot per vote, a column per option. Readable from the back of a room for small classes. */
-export default function DotsChart({ options, counts, correct, size = 'md' }: { options: string[]; counts: number[]; correct?: number; size?: 'md' | 'xl' }) {
+export default function DotsChart({ options, counts, correct, size = 'md' }: { options: string[]; counts: number[]; correct?: number[]; size?: 'md' | 'xl' }) {
   const xl = size === 'xl';
   const total = counts.reduce((a, b) => a + b, 0);
   const dot = xl ? 22 : 12;
@@ -12,7 +12,7 @@ export default function DotsChart({ options, counts, correct, size = 'md' }: { o
     <div className={`grid items-end gap-6 ${xl ? 'min-h-[50vh]' : ''}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
       {options.map((opt, i) => {
         const n = counts[i] ?? 0;
-        const faded = correct !== undefined && correct !== i;
+        const faded = correct !== undefined && !correct.includes(i);
         return (
           <div key={i} className={`flex flex-col items-center gap-4 transition-opacity duration-500 ${faded ? 'opacity-40' : ''}`}>
             <div className="flex flex-wrap-reverse content-start justify-center gap-1" style={{ width: perCol * (dot + 4) }}>
@@ -29,7 +29,7 @@ export default function DotsChart({ options, counts, correct, size = 'md' }: { o
                   {letter(i)}
                 </span>
                 <span className="line-clamp-2">{opt}</span>
-                {correct === i && <Check className={`text-good ${xl ? 'h-6 w-6' : 'h-4 w-4'}`} strokeWidth={2.5} />}
+                {correct?.includes(i) && <Check className={`text-good ${xl ? 'h-6 w-6' : 'h-4 w-4'}`} strokeWidth={2.5} />}
               </div>
             </div>
           </div>
