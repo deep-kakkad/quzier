@@ -9,6 +9,8 @@ import type { Slide } from '../shared/types.ts';
 export const MAX_IMPORT_CHARS = 60_000;
 
 export const aiEnabled = () => !!process.env.ANTHROPIC_API_KEY;
+// Haiku keeps a typical import well inside Netlify's ~26 s proxy limit on /api; override with ANTHROPIC_MODEL.
+const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 
 const SlideOut = z.object({
   type: z.enum(['quiz', 'tf', 'type', 'mcq', 'ynm', 'scale', 'rank', 'heading']),
@@ -40,18 +42,23 @@ Rules: keep the teacher's wording and order; strip numbering and option letters 
 
 export async function importWithAi(text: string): Promise<{ title: string; slides: Slide[] }> {
   const client = new Anthropic();
-  const response = await client.beta.messages.parse({
-    model: 'claude-opus-5-5',
-    max_tokens: 32000,
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort: 'medium', format: zodOutputFormat(DeckOut) },
-    system: SYSTEM,
-    messages: [{ role: 'user', content: text }],
-  });
-  if (response.stop_reason === 'refusal') throw new Error('The text could not be processed');
-  const out = response.parsed_output;
-  if (!out) throw new Error('Could not read a quiz from that text');
+  // Streamed so long decks never trip the SDK's non-streaming time limit; the final message is parsed once complete.
+  const message = await client.beta.messages
+    .stream({
+      model: MODEL,
+      max_tokens: 32000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { format: zodOutputFormat(DeckOut) },
+      system: SYSTEM,
+      messages: [{ role: 'user', content: text }],
+    })
+    .finalMessage();
+  if (message.stop_reason === 'refusal') throw new Error('The text could not be processed');
+  if (message.stop_reason === 'max_tokens') throw new Error('That is too long for one import; paste it in smaller parts');
+  const json = message.content.find((c) => c.type === 'text')?.text;
+  if (!json) throw new Error('Could not read a quiz from that text');
+  const out = DeckOut.parse(JSON.parse(json));
   return { title: out.title, slides: out.slides.map(toSlide).filter((s): s is Slide => !!s) };
 }
 

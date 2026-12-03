@@ -84,4 +84,4 @@ Any single host that supports WebSockets (Render, Railway, Fly.io, a VPS) can al
 
 ## Paste a quiz (AI import)
 
-“Paste a quiz” on the dashboard (and under “Add slide” in the editor) turns pasted questions, options and answers into slides. Without an API key a built-in reader handles numbered questions, lettered options, starred or “Answer:” answers, True/False and typed answers. Set `ANTHROPIC_API_KEY` on the server (Render → Environment) and Claude reads any layout instead.
+“Paste a quiz” on the dashboard (and under “Add slide” in the editor) turns pasted questions, options and answers into slides. Without an API key a built-in reader handles numbered questions, lettered options, starred or “Answer:” answers, True/False and typed answers. Set `ANTHROPIC_API_KEY` on the server (Render → Environment) and Claude reads any layout instead (`ANTHROPIC_MODEL` picks the model, default `claude-haiku-5-5`).
