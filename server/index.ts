@@ -6,7 +6,7 @@ const PORT = Number(process.env.PORT ?? 3001);
 const db = await openDb();
 const { server, io } = createServer(db, { serveStatic: true });
 
-server.listen(PORT, () => console.log(`[server] ClassPulse listening on http://localhost:${PORT}`));
+server.listen(PORT, () => console.log(`[server] DeepMeter listening on http://localhost:${PORT}`));
 
 const shutdown = async () => {
   io.close();

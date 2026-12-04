@@ -1,4 +1,4 @@
-// Builds the ClassPulse HTTP server (REST API + Socket.IO) without starting it,
+// Builds the DeepMeter HTTP server (REST API + Socket.IO) without starting it,
 // so it can run standalone (server/index.ts) or on Netlify Server (netlify/server/index.ts).
 import http from 'node:http';
 import path from 'node:path';
@@ -33,7 +33,7 @@ export function createServer(db: Db, opts: { serveStatic: boolean }) {
     app.use(express.static(dist, { index: false, maxAge: '1h' }));
     app.get(/^(?!\/api|\/socket\.io).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   } else if (opts.serveStatic) {
-    app.get('/', (_req, res) => res.send('ClassPulse API is running. In dev, open the Vite server on port 5173.'));
+    app.get('/', (_req, res) => res.send('DeepMeter API is running. In dev, open the Vite server on port 5173.'));
   }
 
   app.use((err: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {

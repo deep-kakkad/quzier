@@ -5,7 +5,7 @@
 @import "@fontsource-variable/caveat";
 
 /* ------------------------------------------------------------------
-   ClassPulse design system
+   DeepMeter design system
    Layers, not borders: canvas → surface → elevated. Hairlines only
    where two surfaces of the same colour meet. One accent, used for
    focus and selection; data colours live only in charts.

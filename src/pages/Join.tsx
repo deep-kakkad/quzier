@@ -387,7 +387,10 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
         extra={left !== null ? <TimerRing left={left} total={slide.timer} size={64} /> : null} />
     );
 
-  if (view.phase === 'closed') return <Center icon={Lock} title="Voting closed" text="Wait for the results on the screen." />;
+  if (view.phase === 'closed')
+    return answered === null && slide.timer > 0
+      ? <Center icon={Lock} title="Time’s up" text="Voting closed before you answered. Watch the screen for the results." />
+      : <Center icon={Lock} title="Voting closed" text={answered !== null ? describe(slide, answered) : 'Wait for the results on the screen.'} />;
 
   const submit = (value: AnswerValue) => {
     if (pending !== null || !socket) return;

@@ -5,7 +5,7 @@ export default function Logo({ className = '', mark = 26 }: { className?: string
         <rect width="32" height="32" rx="9" className="fill-ink" />
         <path d="M7 17h4.5l2.5-6 4.5 11 2.5-7 1.5 2H25" fill="none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" className="stroke-ink-inverse" />
       </svg>
-      ClassPulse
+      DeepMeter
     </span>
   );
 }

@@ -15,7 +15,7 @@ const FOLDER_KEY = 'classpulse:folder';
 
 function sampleSlides(): Slide[] {
   return [
-    { ...newSlide('heading', uid()), question: 'Welcome to ClassPulse', body: 'Join on your phone with the code on screen.' },
+    { ...newSlide('heading', uid()), question: 'Welcome to DeepMeter', body: 'Join on your phone with the code on screen.' },
     { ...newSlide('ynm', uid()), question: 'Did you finish the reading for today?' },
     { ...newSlide('scale', uid()), question: 'How confident do you feel?', options: ['Fractions', 'Decimals', 'Percentages'], scaleLabels: ['Not at all', 'Very'] },
     { ...newSlide('quiz', uid()), question: 'What is 25% of 80?', options: ['15', '20', '25', '40'], correct: 1 },

@@ -1,4 +1,4 @@
-# ClassPulse
+# DeepMeter
 
 A personal, Mentimeter-style live polling and quiz app for teaching (up to ~50 students).
 Students join from their phone browser with a 6-digit code, QR code or link — no app, no account.

@@ -253,7 +253,7 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
       const png = await toPng(cardRef.current, { pixelRatio: 2, cacheBust: true });
       const a = document.createElement('a');
       a.href = png;
-      a.download = `classpulse-${me.nickname.replace(/\s+/g, '-').toLowerCase()}.png`;
+      a.download = `deepmeter-${me.nickname.replace(/\s+/g, '-').toLowerCase()}.png`;
       a.click();
     } finally {
       setSaving(false);
@@ -276,9 +276,9 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
           </div>
           {top && <Trophy className="ml-auto h-7 w-7 shrink-0 text-warn" />}
         </div>
-        {answered.length > 0 && (
+        {recap.length > 0 && (
           <div className="mt-5 grid grid-cols-2 gap-3">
-            <Stat label="correct" value={`${right}/${answered.length}`} />
+            <Stat label="correct" value={`${right}/${recap.length}`} />
             <Stat label="best time" value={quickest ? seconds(quickest.ms!) : '–'} />
           </div>
         )}

@@ -1,4 +1,4 @@
-// Writes dist/_redirects for Netlify: proxy /api/* to the ClassPulse server (Render) and
+// Writes dist/_redirects for Netlify: proxy /api/* to the DeepMeter server (Render) and
 // send front-end routes to the React app. Set API_ORIGIN in Netlify, e.g. https://classpulse.onrender.com
 import fs from 'node:fs';
 

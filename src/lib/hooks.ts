@@ -50,7 +50,12 @@ export function useCountUp(from: number, to: number, start = true, durationMs = 
       if (p < 1) raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    // Browsers pause animation frames in background tabs; always land on the final value anyway.
+    const settle = setTimeout(() => setValue(to), delayMs + durationMs + 50);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(settle);
+    };
   }, [from, to, start, durationMs, delayMs]);
   return value;
 }

@@ -30,7 +30,7 @@ const SlideOut = z.object({
 });
 const DeckOut = z.object({ title: z.string(), slides: z.array(SlideOut) });
 
-const SYSTEM = `You convert a teacher's pasted text into slides for a live classroom quiz app called ClassPulse.
+const SYSTEM = `You convert a teacher's pasted text into slides for a live classroom quiz app called DeepMeter.
 
 Slide types:
 - quiz: one correct option among 2-8 options (the default for any question with options and a known answer). If several options are correct ("select all that apply", several marked answers), list all of them in corrects and put the first in correct.
