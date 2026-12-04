@@ -449,12 +449,12 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
 
       {slide.type === 'rank' && (
         <Section>
-          <ListEditor label={slide.graded ? 'Items · list them in the correct order' : 'Items to rank'} items={slide.options} min={2} max={8} placeholder={(i) => `Item ${i + 1}`} onChange={(options) => setSlide({ options })} />
+          <ListEditor label={slide.graded ? 'Items · in the correct order, first to last' : 'Items to rank'} items={slide.options} min={2} max={8} placeholder={(i) => `Item ${i + 1}`} onChange={(options) => setSlide({ options })} reorder />
           <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
             <div>
               <p className="text-[14px] font-medium">Grade this question</p>
               <p className="mt-1 text-[12px] leading-snug text-ink-2">
-                {slide.graded ? 'The order above is the answer. Students see the items shuffled and score for the exact order.' : 'A poll: students rank by preference, no points.'}
+                {slide.graded ? 'The order above is the answer: use the arrows to arrange it. Students see the items shuffled and score for the exact order.' : 'A poll: students rank by preference, no points.'}
               </p>
             </div>
             <Switch label="Grade this question" checked={!!slide.graded} onChange={(on) => setSlide({ graded: on ? true : undefined, speedBonus: on ? (slide.speedBonus ?? true) : undefined, timer: on && !slide.timer ? 30 : slide.timer })} />
@@ -563,7 +563,7 @@ function Section({ title, children }: { title?: string; children: ReactNode }) {
 }
 
 function ListEditor({
-  label, items, min, max, placeholder, onChange, marker,
+  label, items, min, max, placeholder, onChange, marker, reorder,
 }: {
   label: string;
   items: string[];
@@ -572,7 +572,14 @@ function ListEditor({
   placeholder: (i: number) => string;
   onChange: (items: string[], removedIndex?: number) => void;
   marker?: (i: number) => ReactNode;
+  /** Show move up/down buttons (when the order of the lines matters). */
+  reorder?: boolean;
 }) {
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...items];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onChange(next);
+  };
   return (
     <div>
       <span className="label">{label}</span>
@@ -582,6 +589,12 @@ function ListEditor({
             {marker?.(i)}
             <input className="input" maxLength={120} placeholder={placeholder(i)} value={o}
               onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
+            {reorder && (
+              <span className="flex shrink-0 flex-col">
+                <button className="btn-ghost btn-icon h-5 w-7 rounded-md text-ink-3" disabled={i === 0} aria-label={`Move line ${i + 1} up`} onClick={() => move(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></button>
+                <button className="btn-ghost btn-icon h-5 w-7 rounded-md text-ink-3" disabled={i === items.length - 1} aria-label={`Move line ${i + 1} down`} onClick={() => move(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></button>
+              </span>
+            )}
             <button className="btn-ghost btn-sm btn-icon w-8 text-ink-3" disabled={items.length <= min} aria-label={`Remove line ${i + 1}`}
               onClick={() => onChange(items.filter((_, j) => j !== i), i)}><X className="h-4 w-4" /></button>
           </div>
