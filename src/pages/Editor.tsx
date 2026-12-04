@@ -9,7 +9,7 @@ import ThemePicker from '../components/ThemePicker';
 import SharePanel from '../components/SharePanel';
 import { Menu } from '../components/ui';
 import ImportDialog from '../components/ImportDialog';
-import { correctSet, isMulti,
+import { correctSet, displayOrder, isMulti,
   MAX_IMAGE_CHARS,
   SLIDE_LABELS,
   isChoice,
@@ -682,15 +682,16 @@ function SlidePreview({ slide }: { slide: Slide }) {
         </div>
       ) : (
         <div className={`grid gap-2.5 ${slide.type === 'rank' ? '' : 'sm:grid-cols-2'}`}>
-          {slide.options.map((o, i) => (
+          {displayOrder(slide).map((i, pos) => (
             <div key={i} className="flex items-center gap-3 rounded-xl bg-surface px-3.5 py-3 shadow-card">
               <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-md text-[13px] font-semibold text-white" style={{ background: optionColor(i) }}>
-                {slide.type === 'rank' ? i + 1 : letter(i)}
+                {slide.type === 'rank' ? (slide.graded ? '•' : pos + 1) : letter(i)}
               </span>
-              <span className="truncate text-[15px] font-medium">{o || <span className="text-ink-3">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
+              <span className="truncate text-[15px] font-medium">{slide.options[i] || <span className="text-ink-3">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
               {isScored(slide) && correctSet(slide).includes(i) && <Check className="ml-auto h-4 w-4 text-good" strokeWidth={2.5} />}
             </div>
           ))}
+          {slide.type === 'rank' && slide.graded && <p className="t-footnote text-ink-3">Shown shuffled on the screen and phones. The answer is the order in the list on the right.</p>}
         </div>
       )}
     </>

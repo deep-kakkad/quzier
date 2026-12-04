@@ -353,3 +353,21 @@ export interface SessionResults {
   }[];
   qa: { text: string; votes: number; answered: boolean; author: string }[];
 }
+
+/**
+ * Display order of a graded ranking's items: a shuffle seeded by the slide id, so the screen,
+ * the editor preview and every phone agree, and the listed (correct) order is never shown.
+ */
+export function displayOrder(slide: { id: string; type: SlideType; graded?: boolean; options: string[] }): number[] {
+  const idx = slide.options.map((_, i) => i);
+  if (!isScored(slide) || slide.type !== 'rank' || idx.length < 2) return idx;
+  let h = 2166136261;
+  for (const ch of slide.id) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909)) >>> 0) / 4294967296;
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  if (idx.every((x, i) => x === i)) [idx[0], idx[idx.length - 1]] = [idx[idx.length - 1], idx[0]];
+  return idx;
+}

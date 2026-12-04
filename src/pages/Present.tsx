@@ -16,7 +16,7 @@ import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
-import { SLIDE_LABELS, correctSet, isInteractive, isQuiz, isScored, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
+import { SLIDE_LABELS, correctSet, displayOrder, isInteractive, isQuiz, isScored, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
 
 const fmtCode = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
 type Act = (action: string, extra?: Record<string, unknown>) => void;
@@ -354,15 +354,15 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
           </div>
         ) : (
           <div className={`grid gap-3 ${slide.options.length > 3 && slide.type !== 'rank' ? 'md:grid-cols-2' : ''}`}>
-            {slide.options.map((o, i) => (
-              <Row key={i} i={i}>
+            {displayOrder(slide).map((i, pos) => (
+              <Row key={i} i={pos}>
                 <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-semibold text-white" style={{ background: optionColor(i) }}>
-                  {slide.type === 'rank' ? i + 1 : letter(i)}
+                  {slide.type === 'rank' ? (slide.graded ? '•' : pos + 1) : letter(i)}
                 </span>
-                {o}
+                {slide.options[i]}
               </Row>
             ))}
-            {slide.type === 'rank' && <p className="pt-2 text-center text-lg text-ink-3">Put these in order on your phone</p>}
+            {slide.type === 'rank' && <p className="pt-2 text-center text-lg text-ink-3">{slide.graded ? 'Put these in the correct order on your phone' : 'Put these in order on your phone'}</p>}
           </div>
         )}
       </div>

@@ -14,7 +14,7 @@ import TimerRing from '../components/TimerRing';
 import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
-import { REACTIONS, isChoice, isInteractive, isQuiz, isScored, type AnswerValue, type JoinErr, type JoinOk, type JoinStatus, type PlayerView, type PublicSlide } from '../../shared/types';
+import { displayOrder, REACTIONS, isChoice, isInteractive, isQuiz, isScored, type AnswerValue, type JoinErr, type JoinOk, type JoinStatus, type PlayerView, type PublicSlide } from '../../shared/types';
 
 const tokenKey = (code: string) => `classpulse:${code}`;
 const readToken = (code: string) => {
@@ -481,17 +481,8 @@ function ScaleInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: num
 
 function RankInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: number[]) => void }) {
   const [order, setOrder] = useState<number[]>([]);
-  // A graded ranking lists the items in the right order, so each phone shows them shuffled.
-  const [shown] = useState(() => {
-    const idx = slide.options.map((_, i) => i);
-    if (!slide.graded) return idx;
-    for (let i = idx.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [idx[i], idx[j]] = [idx[j], idx[i]];
-    }
-    if (idx.length > 1 && idx.every((x, i) => x === i)) [idx[0], idx[1]] = [idx[1], idx[0]];
-    return idx;
-  });
+  // A graded ranking lists the items in the right order, so phones show them shuffled, matching the screen.
+  const shown = displayOrder(slide);
   const tap = (i: number) => setOrder((o) => (o.includes(i) ? o.filter((x) => x !== i) : [...o, i]));
   const done = order.length === slide.options.length;
   return (
