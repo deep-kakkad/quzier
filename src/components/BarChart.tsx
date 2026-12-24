@@ -22,7 +22,7 @@ export default function BarChart({ options, counts, correct, size = 'md' }: Prop
         const faded = correct !== undefined && !isCorrect;
         return (
           <div key={i} className={`transition-opacity duration-500 ${faded ? 'opacity-40' : ''}`}>
-            <div className={`mb-1.5 flex items-end justify-between gap-6 ${xl ? 'text-[26px] lg:text-[30px]' : 'text-[15px]'}`}>
+            <div className={`mb-1.5 flex items-end justify-between gap-3 sm:gap-6 ${xl ? 'text-[20px] sm:text-[26px] lg:text-[30px]' : 'text-[15px]'}`}>
               <span className="flex min-w-0 items-center gap-3 font-medium">
                 <span
                   className={`num grid shrink-0 place-items-center rounded-lg font-semibold text-on-opt ${xl ? 'h-9 w-9 text-lg' : 'h-6 w-6 text-[11px]'}`}
@@ -32,13 +32,13 @@ export default function BarChart({ options, counts, correct, size = 'md' }: Prop
                 </span>
                 <span className="truncate">{opt || <em className="text-ink-3">Empty option</em>}</span>
                 {isCorrect && (
-                  <span className={`chip shrink-0 bg-good-fill text-on-good ${xl ? 'h-9 px-3.5 text-lg' : ''}`}>
-                    <Check className={xl ? 'h-5 w-5' : 'h-3.5 w-3.5'} strokeWidth={2.5} /> Correct
+                  <span className={`chip shrink-0 bg-good-fill text-on-good ${xl ? 'h-9 px-3.5 text-lg max-sm:h-7 max-sm:px-1.5' : ''}`}>
+                    <Check className={xl ? 'h-5 w-5' : 'h-3.5 w-3.5'} strokeWidth={2.5} /> <span className={xl ? 'max-sm:sr-only' : ''}>Correct</span>
                   </span>
                 )}
               </span>
-              <span className={`figure shrink-0 ${xl ? 'text-[clamp(32px,5vh,48px)]' : 'text-[24px]'}`}>
-                {pct}%<span className={`ml-2 font-medium tracking-normal text-ink-2 ${xl ? 'text-xl' : 'text-[14px]'}`}>{n} {n === 1 ? 'vote' : 'votes'}</span>
+              <span className={`figure shrink-0 ${xl ? 'text-[28px] sm:text-[clamp(32px,5vh,48px)]' : 'text-[24px]'}`}>
+                {pct}%<span className={`ml-2 font-medium tracking-normal text-ink-2 ${xl ? 'text-[15px] sm:text-xl' : 'text-[14px]'}`}>{n} {n === 1 ? 'vote' : 'votes'}</span>
               </span>
             </div>
             <div className={`overflow-hidden rounded-full bg-ink/[0.06] ${xl ? 'h-[clamp(18px,3.2vh,34px)]' : 'h-3'}`}>

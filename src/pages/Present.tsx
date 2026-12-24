@@ -116,12 +116,12 @@ export default function Present() {
   return (
     <div className="desk flex h-dvh flex-col text-ink" data-slide-theme={view.theme}>
       {view.phase !== 'lobby' && view.phase !== 'ended' && (
-        <header className="flex h-14 shrink-0 items-center justify-between px-8 text-[16px] text-ink-2 lg:px-12">
-          <span className="flex items-center gap-3">
-            <span>Join at <span className="font-medium text-ink">{joinHost}</span></span>
-            <span className="num rounded-full bg-surface px-3.5 py-1 font-semibold tracking-[0.06em] text-ink">{fmtCode(view.code)}</span>
+        <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4 text-[13px] whitespace-nowrap text-ink-2 sm:px-8 sm:text-[16px] lg:px-12">
+          <span className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <span className="truncate">Join at <span className="font-medium text-ink">{joinHost}</span></span>
+            <span className="num rounded-full bg-surface px-2.5 py-1 font-semibold tracking-[0.06em] sm:px-3.5 text-ink">{fmtCode(view.code)}</span>
           </span>
-          <span className="flex items-center gap-4 text-[15px]">
+          <span className="flex items-center gap-4 sm:text-[15px]">
             {!online && <span className="chip bg-warn-soft text-warn">Reconnecting…</span>}
             {view.index >= 0 && view.phase !== 'podium' && <span className="num text-ink-2">{view.index + 1} of {view.total}</span>}
           </span>
@@ -185,10 +185,10 @@ function Wrap({ summary, title, onResults }: { summary: EndSummary; title: strin
         <p className="eyebrow mb-4">{title}</p>
         <h1 className="t-display">That’s a wrap</h1>
       </div>
-      <div className="mt-12 flex flex-wrap gap-x-14 gap-y-8">
+      <div className="mt-12 flex flex-wrap gap-x-10 gap-y-8">
         {stats.map((s, i) => (
           <div key={s.label} className="animate-fade-up" style={{ animationDelay: `${120 + i * 80}ms` }}>
-            <p className="flex items-baseline gap-3"><Big value={s.value} /><span className="text-[20px] text-ink-2">{s.label}</span></p>
+            <p className="flex items-baseline gap-2.5"><Big value={s.value} /><span className="text-[17px] text-ink-2">{s.label}</span></p>
           </div>
         ))}
       </div>
@@ -585,29 +585,29 @@ function Controls({ view, connected, act, onEnd }: { view: HostView; connected: 
   // Right padding keeps buttons clear of the "Powered by Netlify" badge (fixed, 201x64, bottom-right) on free hosting.
   return (
     <div className="mx-4 mb-[76px] flex shrink-0 flex-wrap items-center gap-2 rounded-[32px] bg-surface p-2 sm:mb-4 sm:pr-[190px] lg:mx-8">
-      <button className="btn-ghost" onClick={() => act('prev')} disabled={view.phase === 'lobby'}><ArrowLeft className="h-4 w-4" /> Back</button>
+      <button className="btn-ghost max-sm:w-12 max-sm:px-0" onClick={() => act('prev')} disabled={view.phase === 'lobby'}><ArrowLeft className="h-4 w-4" /> <span className="max-sm:sr-only">Back</span></button>
 
       <div className="flex flex-1 items-center justify-center gap-2">
         {interactive && ['open', 'closed', 'revealed'].includes(view.phase) ? (
           <span className="mr-2 flex items-baseline gap-1.5" aria-live="polite">
-            <span className="figure text-[34px]">{view.answered}</span><span className="num text-[15px] text-ink-2">of {connected} answered</span>
+            <span className="figure text-[34px]">{view.answered}</span><span className="num text-[15px] whitespace-nowrap text-ink-2">of {connected}<span className="max-sm:sr-only"> answered</span></span>
           </span>
         ) : (
           <span className="mr-2 flex items-baseline gap-1.5"><span className="figure text-[34px]">{connected}</span><span className="text-[15px] text-ink-2">connected</span></span>
         )}
-        {interactive && view.phase === 'open' && <button className="btn-ghost" onClick={() => act('close')}><Lock className="h-4 w-4" /> Close voting</button>}
-        {(view.phase === 'leaderboard' || view.phase === 'correct') && <button className="btn-ghost" onClick={() => act('results')}>Back to results</button>}
+        {interactive && view.phase === 'open' && <button className="btn-ghost max-sm:w-12 max-sm:px-0" onClick={() => act('close')}><Lock className="h-4 w-4" /> <span className="max-sm:sr-only">Close voting</span></button>}
+        {(view.phase === 'leaderboard' || view.phase === 'correct') && <button className="btn-ghost" onClick={() => act('results')}><span><span className="max-sm:hidden">Back to results</span><span className="sm:hidden">Results</span></span></button>}
         {view.confused > 0 && view.phase !== 'lobby' && (
           <span className="chip h-12 bg-warn-soft px-4 text-[15px] text-warn" aria-live="polite"><CircleHelp className="h-4 w-4" /><span className="num">{view.confused}</span> confused</span>
         )}
-        <button className={view.qaOpen ? 'btn-primary' : 'btn-ghost'} aria-pressed={view.qaOpen} onClick={() => act('qaToggle')}>
-          <MessageSquare className="h-4 w-4" /> Q&amp;A{openQs > 0 && <span className="num rounded-full bg-ink/10 px-2 text-[13px]">{openQs}</span>}
+        <button className={`${view.qaOpen ? 'btn-primary' : 'btn-ghost'} max-sm:px-4`} aria-pressed={view.qaOpen} onClick={() => act('qaToggle')}>
+          <MessageSquare className="h-4 w-4" /> <span className="max-sm:sr-only">Q&amp;A</span>{openQs > 0 && <span className="num rounded-full bg-ink/10 px-2 text-[13px]">{openQs}</span>}
         </button>
       </div>
 
-      <button className="btn-ghost" onClick={onEnd}><Power className="h-4 w-4" /> End</button>
+      <button className="btn-ghost max-sm:w-12 max-sm:px-0" onClick={onEnd}><Power className="h-4 w-4" /> <span className="max-sm:sr-only">End</span></button>
       {showNext && <button className="btn-ghost" onClick={() => act('next')}>{nextLabel} <ArrowRight className="h-4 w-4" /></button>}
-      <button className="btn-primary px-5" onClick={() => act(primary.action)}>{primary.label} <ChevronRight className="h-4 w-4" /></button>
+      <button className="btn-primary px-5 max-sm:flex-1" onClick={() => act(primary.action)}>{primary.label} <ChevronRight className="h-4 w-4" /></button>
     </div>
   );
 }

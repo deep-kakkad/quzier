@@ -43,7 +43,7 @@ export default function SharePanel({ presentationId }: { presentationId: string 
     setTimeout(() => setKept(0), 1800);
   };
   return (
-    <div className="w-[21rem] p-4">
+    <div className="w-[21rem] max-w-[calc(100vw-40px)] p-4">
       <p className="eyebrow mb-3">Students join with</p>
       <div className="flex items-center gap-4">
         <div className="min-w-0 flex-1">

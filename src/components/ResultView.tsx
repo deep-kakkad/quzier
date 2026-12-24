@@ -148,9 +148,9 @@ function SketchMosaic({ items, xl, url }: { items: { id: string; nickname: strin
     <>
       <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {items.map((it, i) => (
-          <button key={it.id} onClick={() => setOpen(it)} className="group overflow-hidden rounded-3xl bg-white text-left shadow-card transition-transform hover:scale-[1.02]" style={{ animation: `pop .35s ${i * 40}ms var(--ease-out-quint) both` }}>
-            <img src={url(it.id)} alt={`Sketch by ${it.nickname}`} className="aspect-[4/3] w-full object-contain" loading="lazy" />
-            <span className={`flex items-center gap-1.5 px-2.5 py-1.5 text-ink ${xl ? 'text-[14px]' : 'text-[12px]'}`}><Avatar id={it.avatar} size={xl ? 20 : 16} />{it.nickname}</span>
+          <button key={it.id} onClick={() => setOpen(it)} className={`group overflow-hidden rounded-3xl p-2 text-left ${xl ? 'bg-surface' : 'bg-surface-2'} shadow-card transition-transform hover:scale-[1.02]`} style={{ animation: `pop .35s ${i * 40}ms var(--ease-out-quint) both` }}>
+            <img src={url(it.id)} alt={`Sketch by ${it.nickname}`} className="aspect-[4/3] w-full rounded-2xl bg-white object-contain" loading="lazy" />
+            <span className={`flex items-center gap-1.5 px-2 pt-2 pb-1 text-ink ${xl ? 'text-[14px]' : 'text-[12px]'}`}><Avatar id={it.avatar} size={xl ? 20 : 16} />{it.nickname}</span>
           </button>
         ))}
       </div>

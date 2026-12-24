@@ -198,10 +198,12 @@ export function Menu({ button, children, align = 'right', up = false }: { button
     const r = ref.current?.getBoundingClientRect();
     if (!r) return;
     const h = panel.current?.offsetHeight ?? 240;
+    // Slides sideways when it would run off a narrow screen.
+    const fit = (edge: number) => Math.max(12, Math.min(edge, window.innerWidth - (panel.current?.offsetWidth ?? 224) - 12));
     const openUp = up || (r.bottom + 8 + h > window.innerHeight && r.top > h + 8);
     setPos({
       ...(openUp ? { bottom: window.innerHeight - r.top + 8 } : { top: r.bottom + 8 }),
-      ...(align === 'right' ? { right: window.innerWidth - r.right } : { left: r.left }),
+      ...(align === 'right' ? { right: fit(window.innerWidth - r.right) } : { left: fit(r.left) }),
     });
   }, [align, up]);
   useEffect(() => {
@@ -214,7 +216,11 @@ export function Menu({ button, children, align = 'right', up = false }: { button
     document.addEventListener('keydown', key);
     window.addEventListener('resize', away);
     window.addEventListener('scroll', away, true);
+    // The panel can grow after it opens (the share panel loads its code first).
+    const grown = new ResizeObserver(place);
+    if (panel.current) grown.observe(panel.current);
     return () => {
+      grown.disconnect();
       document.removeEventListener('mousedown', close);
       document.removeEventListener('keydown', key);
       window.removeEventListener('resize', away);

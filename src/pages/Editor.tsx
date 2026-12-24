@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plus, Share2, Trash2, WandSparkles, X, Zap } from 'lucide-react';
 import { api } from '../lib/api';
@@ -117,6 +118,8 @@ export default function Editor() {
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const latest = useRef<Presentation | null>(null);
   const addRef = useRef<HTMLDivElement>(null);
+  const addMenuRef = useRef<HTMLDivElement>(null);
+  const [addAt, setAddAt] = useState({ left: 0, top: 0, maxHeight: 0 });
   const [importing, setImporting] = useState(false);
 
   useEffect(() => {
@@ -126,9 +129,21 @@ export default function Editor() {
     });
   }, [id]);
 
+  /** The slide list scrolls, so the menu floats above the page: beside the button on a computer, below it on a phone. */
+  const toggleAdd = () => {
+    const r = addRef.current?.querySelector('button')?.getBoundingClientRect();
+    if (r) {
+      const HEIGHT = 570;
+      const beside = window.innerWidth >= 768;
+      const top = Math.max(12, Math.min(beside ? r.top : r.bottom + 8, window.innerHeight - HEIGHT - 12));
+      setAddAt({ left: beside ? r.right + 12 : Math.max(12, Math.min(r.left, window.innerWidth - 380)), top, maxHeight: window.innerHeight - top - 12 });
+    }
+    setAdding((a) => !a);
+  };
+
   useEffect(() => {
     if (!adding) return;
-    const close = (e: MouseEvent) => !addRef.current?.contains(e.target as Node) && setAdding(false);
+    const close = (e: MouseEvent) => !addRef.current?.contains(e.target as Node) && !addMenuRef.current?.contains(e.target as Node) && setAdding(false);
     const key = (e: KeyboardEvent) => e.key === 'Escape' && setAdding(false);
     document.addEventListener('mousedown', close);
     document.addEventListener('keydown', key);
@@ -236,7 +251,7 @@ export default function Editor() {
         <Link to="/" className="btn-secondary btn-icon" aria-label="Back to dashboard"><ArrowLeft className="h-4 w-4" /></Link>
         <input
           aria-label="Presentation title"
-          className="h-12 min-w-0 flex-1 rounded-full bg-transparent px-4 text-[20px] font-semibold tracking-[-0.02em] transition-colors hover:bg-ink/[0.05] focus:bg-surface focus:outline-none"
+          className="h-12 min-w-0 flex-1 rounded-full bg-transparent px-1 text-[17px] sm:px-4 sm:text-[20px] font-semibold tracking-[-0.02em] transition-colors hover:bg-ink/[0.05] focus:bg-surface focus:outline-none"
           value={deck.title}
           onChange={(e) => update((p) => ({ ...p, title: e.target.value }))}
         />
@@ -252,15 +267,15 @@ export default function Editor() {
           <span>{status === 'saved' ? 'Saved' : status === 'error' ? 'Retry save' : 'Saving…'}</span>
         </button>
         <ThemePicker value={deck.theme} onChange={(theme) => update((p) => ({ ...p, theme }))} />
-        <Menu button={<button className="btn-secondary" aria-haspopup="dialog"><Share2 className="h-4 w-4" /> <span className="hidden sm:inline">Share</span></button>}>
+        <Menu button={<button className="btn-secondary max-sm:w-12 max-sm:px-0" aria-haspopup="dialog" aria-label="Share"><Share2 className="h-4 w-4" /> <span className="hidden sm:inline">Share</span></button>}>
           <div onClick={(e) => e.stopPropagation()}><SharePanel presentationId={deck.id} /></div>
         </Menu>
-        <button className="btn-primary" onClick={present} disabled={starting || slides.length === 0}>
-          <Play className="h-3.5 w-3.5 fill-current" /> Present
+        <button className="btn-primary max-sm:w-12 max-sm:px-0" onClick={present} disabled={starting || slides.length === 0} aria-label="Present">
+          <Play className="h-3.5 w-3.5 fill-current" /> <span className="hidden sm:inline">Present</span>
         </button>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 md:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4 md:flex-row md:overflow-visible">
         {/* Filmstrip */}
         <aside className="flex shrink-0 gap-3 overflow-x-auto rounded-3xl bg-surface p-3 md:w-[232px] md:flex-col md:overflow-y-auto">
           {slides.map((s, i) => (
@@ -268,7 +283,7 @@ export default function Editor() {
               key={s.id}
               onClick={() => setSel(i)}
               aria-current={i === selIdx ? 'true' : undefined}
-              className="group flex w-44 shrink-0 items-start gap-2 text-left md:w-full"
+              className="group flex w-52 shrink-0 items-start gap-2 text-left md:w-full"
             >
               <span className={`num mt-1 w-4 text-right text-[12px] ${i === selIdx ? 'font-semibold text-ink' : 'text-ink-3'}`}>{i + 1}</span>
               <span
@@ -282,11 +297,11 @@ export default function Editor() {
             </button>
           ))}
           <div className="relative shrink-0 md:mt-1 md:pl-6" ref={addRef}>
-            <button className="btn-ghost h-full w-36 md:h-12 md:w-full" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
+            <button className="btn-ghost h-full w-36 md:h-12 md:w-full" onClick={toggleAdd} aria-expanded={adding}>
               <Plus className="h-4 w-4" /> Add slide
             </button>
-            {adding && (
-              <div className="animate-pop absolute left-0 z-20 mt-2 w-[23rem] rounded-3xl bg-surface p-2 shadow-pop md:left-6 md:top-full" role="menu">
+            {adding && createPortal(
+              <div ref={addMenuRef} className="animate-pop fixed z-40 w-[23rem] max-w-[calc(100vw-24px)] overflow-y-auto rounded-3xl bg-surface p-2 shadow-pop" style={addAt} role="menu">
                 {GROUPS.map((g) => (
                   <div key={g.name}>
                     <p className="eyebrow px-2.5 pt-2.5 pb-1.5">{g.name}</p>
@@ -313,29 +328,30 @@ export default function Editor() {
                     <span className="block text-[13px] text-ink-2">Questions, options and answers become slides</span>
                   </span>
                 </button>
-              </div>
+              </div>,
+              document.body,
             )}
           </div>
         </aside>
 
         {/* Canvas */}
-        <main className="min-h-0 flex-1 overflow-y-auto px-2 lg:px-6">
+        <main className="shrink-0 md:min-h-0 md:shrink md:flex-1 md:overflow-y-auto md:px-2 lg:px-6">
           {slide ? (
             <div className="mx-auto max-w-[900px]">
               <div
                 key={`${slide.id}-${deck.theme}`}
                 data-slide-theme={deck.theme}
-                className="theme-bg animate-pop flex aspect-video flex-col justify-center overflow-hidden rounded-[28px] bg-surface p-8 text-ink sm:p-12 [&:not([data-slide-theme=paper])]:bg-canvas"
+                className="theme-bg animate-pop flex min-h-48 flex-col justify-center overflow-hidden rounded-[28px] bg-surface p-6 sm:aspect-video sm:min-h-0 text-ink sm:p-12 [&:not([data-slide-theme=paper])]:bg-canvas"
               >
                 <SlidePreview slide={slide} />
               </div>
               <div className="mt-5 flex items-center justify-between gap-3 px-1">
-                <div className="flex gap-8">
+                <div className="flex gap-4 whitespace-nowrap sm:gap-8">
                   <Fact label="Slide">{selIdx + 1} of {slides.length}</Fact>
                   {isInteractive(slide.type) && <Fact label="Time">{slide.timer ? `${slide.timer} s` : 'No limit'}</Fact>}
                   {isScored(slide) && <Fact label="Points">{(slide.points ?? DEFAULT_POINTS).toLocaleString()}</Fact>}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-1 sm:gap-2">
                   <button className="icon-btn" onClick={() => move(-1)} disabled={selIdx === 0} aria-label="Move slide up" title="Move up"><ArrowUp className="h-4 w-4" /></button>
                   <button className="icon-btn" onClick={() => move(1)} disabled={selIdx === slides.length - 1} aria-label="Move slide down" title="Move down"><ArrowDown className="h-4 w-4" /></button>
                   <button className="icon-btn" onClick={duplicate} aria-label="Duplicate slide" title="Duplicate"><Copy className="h-4 w-4" /></button>

@@ -325,7 +325,7 @@ function QaSheet({ view, socket, onClose }: { view: PlayerView; socket: Socket |
             <p className={`flex-1 py-1 text-[15px] leading-snug ${q.answered ? 'line-through' : ''}`}>
               {q.text}
               {q.mine && <span className="ml-2 text-[12px] text-ink-3">you</span>}
-              {q.answered && <span className="ml-2 rounded-full bg-good-fill px-2 py-0.5 text-[12px] font-semibold text-on-good">answered</span>}
+              {q.answered && <span className="ml-2 inline-block rounded-full bg-good-fill px-2 py-0.5 text-[12px] font-semibold text-on-good">answered</span>}
             </p>
           </li>
         ))}

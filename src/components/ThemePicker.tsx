@@ -38,13 +38,13 @@ export default function ThemePicker({ value, onChange }: { value: ThemeId; onCha
   const current = themeMeta(value);
   return (
     <div className="relative" ref={ref}>
-      <button className="btn-secondary" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox">
+      <button className="btn-secondary max-sm:w-12 max-sm:px-0" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox" aria-label={`Slide theme: ${current.name}`}>
         <Palette className="h-4 w-4" /> <span className="hidden sm:inline">{current.name}</span>
       </button>
       {open && (
-        <div role="listbox" aria-label="Slide theme" className="animate-pop absolute right-0 top-full z-30 mt-2 w-[32rem] rounded-3xl bg-surface p-3 shadow-pop">
+        <div role="listbox" aria-label="Slide theme" className="animate-pop absolute right-0 top-full z-30 mt-2 w-[32rem] rounded-3xl bg-surface p-3 shadow-pop max-sm:fixed max-sm:inset-x-4 max-sm:top-20 max-sm:mt-0 max-sm:max-h-[calc(100dvh-96px)] max-sm:w-auto max-sm:overflow-y-auto">
           <p className="eyebrow px-2.5 pt-2 pb-2">Slide theme</p>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid gap-1.5 sm:grid-cols-2">
             {THEMES.map((t) => {
               const on = t.id === value;
               return (
@@ -64,7 +64,7 @@ export default function ThemePicker({ value, onChange }: { value: ThemeId; onCha
                       {t.name}
                       {on && <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-on-accent"><Check className="h-3 w-3" strokeWidth={3} /></span>}
                     </span>
-                    <span className="block truncate text-[12px] text-ink-2">{t.blurb}</span>
+                    <span className="block text-[12px] leading-snug text-ink-2">{t.blurb}</span>
                   </span>
                 </button>
               );

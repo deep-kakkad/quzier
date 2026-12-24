@@ -75,7 +75,7 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
           {correct ? <Check className="h-6 w-6" strokeWidth={2.5} /> : <X className="h-6 w-6" strokeWidth={2.5} />}
         </span>
       </div>
-      <div className="grid gap-3">
+      <div className="grid gap-2">
         {order.map((i, pos) => {
           const isCorrect = right.includes(i);
           const isMine = mine.includes(i);
@@ -83,13 +83,13 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
           return (
             <div
               key={i}
-              className={`answer relative flex min-h-[72px] items-center gap-3.5 px-4 text-[19px] font-semibold tracking-[-0.01em] transition-all duration-500 ease-[var(--ease-out-quint)] ${
+              className={`answer relative flex min-h-[56px] items-center gap-3 px-3 text-[18px] font-semibold tracking-[-0.01em] transition-all duration-500 ease-[var(--ease-out-quint)] ${
                 isCorrect ? '!bg-good-fill text-on-good' : isMine ? '!bg-bad-soft' : ''
               } ${faded ? 'scale-[0.97] opacity-40' : ''} ${stage >= 1 && isCorrect ? '-translate-y-0.5' : ''}`}
               style={{ transitionDelay: `${pos * 60}ms` }}
             >
-              <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[17px] font-semibold text-on-opt" style={{ background: optionColor(i), boxShadow: isCorrect ? 'inset 0 0 0 2px color-mix(in srgb, var(--cp-on-good) 45%, transparent)' : undefined }}>{letter(i)}</span>
-              <span className="py-3">{slide.options[i]}</span>
+              <span className="num grid h-9 w-9 shrink-0 place-items-center rounded-xl text-[15px] font-semibold text-on-opt" style={{ background: optionColor(i), boxShadow: isCorrect ? 'inset 0 0 0 2px color-mix(in srgb, var(--cp-on-good) 45%, transparent)' : undefined }}>{letter(i)}</span>
+              <span className="py-2.5">{slide.options[i]}</span>
               {isCorrect && <Check className="ml-auto h-6 w-6" strokeWidth={2.75} />}
               {isCorrect && slide.multi && !isMine && mine.length > 0 && <span className="text-[13px] font-semibold opacity-70">missed</span>}
               {isMine && !isCorrect && <span className="ml-auto text-[13px] font-semibold text-bad">your pick</span>}
@@ -98,16 +98,16 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
         })}
       </div>
       {explanation && (
-        <p className={`t-body mt-4 rounded-3xl bg-surface p-5 text-ink-2 shadow-card transition-opacity duration-500 ${stage >= 1 ? 'opacity-100' : 'opacity-0'}`}>
+        <p className={`t-body mt-3 rounded-3xl bg-surface px-5 py-3.5 text-ink-2 shadow-card transition-opacity duration-500 ${stage >= 1 ? 'opacity-100' : 'opacity-0'}`}>
           <span className="font-medium text-ink">Why: </span>{explanation}
         </p>
       )}
-      <div className={`mt-auto flex items-end justify-between pt-6 transition-opacity duration-500 ${stage >= 2 ? 'opacity-100' : 'opacity-0'}`}>
+      <div className={`mt-auto flex items-end justify-between pt-3 transition-opacity duration-500 ${stage >= 2 ? 'opacity-100' : 'opacity-0'}`}>
         <p className="flex items-baseline gap-2">
-          <span className="figure text-[64px]">{correct ? `+${shown}` : '0'}</span>
+          <span className="figure text-[56px]">{correct ? `+${shown}` : '0'}</span>
           <span className="text-[16px] text-ink-2">points</span>
         </p>
-        <div className="flex gap-6 pb-2">
+        <div className="flex gap-6 pb-1">
           {correct && ms != null && <Fact label="Time" size="lg">{seconds(ms)}</Fact>}
           {me.rank && <Fact label="Place" size="lg">#{me.rank}</Fact>}
         </div>
