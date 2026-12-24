@@ -60,16 +60,16 @@ export default function ImportDialog({ onDone, onClose, mode }: { onDone: (r: Im
   }
 
   return (
-    <div className="fixed inset-0 z-[100] grid place-items-center bg-black/30 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
-      <div role="dialog" aria-modal aria-labelledby="imp-title" className="animate-sheet flex w-full max-w-2xl flex-col rounded-2xl bg-surface p-6 shadow-pop" style={{ maxHeight: 'min(44rem, calc(100dvh - 2rem))' }}>
+    <div className="fixed inset-0 z-[100] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/30 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && !busy && onClose()}>
+      <div role="dialog" aria-modal aria-labelledby="imp-title" className="animate-sheet flex w-full max-w-2xl flex-col rounded-3xl bg-surface p-7 shadow-pop" style={{ maxHeight: 'min(44rem, calc(100dvh - 2rem))' }}>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="imp-title" className="t-title2 flex items-center gap-2"><WandSparkles className="h-5 w-5 text-accent" /> Paste a quiz</h2>
+            <h2 id="imp-title" className="t-title2 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-accent text-on-accent"><WandSparkles className="h-5 w-5" /></span> Paste a quiz</h2>
             <p className="t-body mt-1.5 text-ink-2">
               Paste questions with their options and answers in any layout. {ai === false ? 'The built-in reader handles numbered questions, lettered options and “Answer:” lines.' : 'Claude reads them and builds the slides.'}
             </p>
           </div>
-          {ai && <span className="chip shrink-0"><Sparkles className="h-3 w-3" /> AI</span>}
+          {ai && <span className="chip shrink-0 bg-accent text-on-accent"><Sparkles className="h-3 w-3" /> AI</span>}
         </div>
 
         {!preview ? (
@@ -84,20 +84,20 @@ export default function ImportDialog({ onDone, onClose, mode }: { onDone: (r: Im
               disabled={busy}
             />
             <div className="mt-2 flex items-center justify-between gap-3">
-              <button type="button" className="text-[13px] text-ink-3 hover:text-ink" onClick={() => setText(EXAMPLE)} disabled={busy}>Try the example</button>
+              <button type="button" className="btn-ghost btn-sm" onClick={() => setText(EXAMPLE)} disabled={busy}>Try the example</button>
               <span className="text-[12px] text-ink-3">{text.length.toLocaleString()} / 60,000</span>
             </div>
           </>
         ) : (
-          <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-xl bg-surface-2 p-3">
+          <div className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-2xl bg-surface-2 p-3">
             <p className="eyebrow px-1 pb-2">{preview.slides.length} slide{preview.slides.length === 1 ? '' : 's'}{mode === 'create' ? ` · “${preview.title}”` : ''}</p>
             <ol className="space-y-1">
               {preview.slides.map((s, i) => (
-                <li key={s.id} className="flex items-start gap-3 rounded-lg bg-surface px-3 py-2">
-                  <span className="mt-0.5 w-5 shrink-0 text-right text-[12px] tabular-nums text-ink-3">{i + 1}</span>
+                <li key={s.id} className="flex items-start gap-3 rounded-2xl bg-surface px-4 py-3">
+                  <span className="mt-0.5 w-5 shrink-0 text-right text-[13px] tabular-nums text-ink-3">{i + 1}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-medium">{s.question || '(untitled)'}</span>
-                    <span className="block truncate text-[12px] text-ink-2">
+                    <span className="block truncate text-[15px] font-semibold">{s.question || '(untitled)'}</span>
+                    <span className="block truncate text-[13px] text-ink-2">
                       {SLIDE_LABELS[s.type]}
                       {s.type === 'quiz' || s.type === 'tf' ? ` · answer: ${correctSet(s).map((i) => s.options[i]).join(' + ')}` : ''}
                       {s.type === 'type' ? ` · accepts: ${s.accepted?.join(', ')}` : ''}

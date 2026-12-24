@@ -22,7 +22,7 @@ export function Avatar({ id, size = 28, className = '' }: { id: number; size?: n
   const Icon = a.icon;
   return (
     <span
-      className={`inline-grid shrink-0 place-items-center rounded-full text-white ${className}`}
+      className={`inline-grid shrink-0 place-items-center rounded-full text-on-opt ${className}`}
       style={{ width: size, height: size, background: optionColor(id) }}
       role="img"
       aria-label={a.name}

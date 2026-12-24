@@ -1,6 +1,7 @@
 // Small, opinionated UI primitives shared by every screen.
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { Minus, Plus } from 'lucide-react';
 
 // ---------- Segmented control ----------
 export function Segmented<T extends string | number>({
@@ -13,8 +14,14 @@ export function Segmented<T extends string | number>({
   size?: 'sm' | 'md';
   className?: string;
 }) {
+  const at = options.findIndex((o) => o.value === value);
   return (
-    <div role="radiogroup" aria-label={label} className={`inline-flex w-full rounded-[10px] bg-surface-2 p-[3px] ${className}`}>
+    <div role="radiogroup" aria-label={label} className={`relative grid w-full rounded-full bg-ink/[0.06] p-1 ${className}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {/* One black pill that slides to the chosen option. */}
+      {at >= 0 && (
+        <span aria-hidden className="absolute inset-y-1 left-1 rounded-full bg-ink transition-transform duration-300 ease-[var(--ease-spring)]"
+          style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${at * 100}%)` }} />
+      )}
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -24,15 +31,50 @@ export function Segmented<T extends string | number>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`flex-1 rounded-[8px] font-medium transition-[background-color,box-shadow,color] duration-200 ${size === 'sm' ? 'h-7 text-[12px]' : 'h-8 text-[13px]'} ${
-              on ? 'bg-surface text-ink shadow-card' : 'text-ink-2 hover:text-ink'
-            }`}
+            className={`relative rounded-full font-semibold transition-colors duration-200 ${size === 'sm' ? 'h-8 text-[13px]' : 'h-10 text-[14px]'} ${on ? 'text-ink-inverse' : 'text-ink-2 hover:text-ink'}`}
           >
             {o.label}
           </button>
         );
       })}
     </div>
+  );
+}
+
+// ---------- Stepper ----------
+/** Minus, value, plus. Walks through a fixed list of allowed values. */
+export function Stepper({ value, onChange, steps, format, label }: { value: number; onChange: (v: number) => void; steps: number[]; format: (v: number) => string; label: string }) {
+  const lower = [...steps].reverse().find((s) => s < value);
+  const higher = steps.find((s) => s > value);
+  const key = (e: React.KeyboardEvent) => {
+    if ((e.key === 'ArrowUp' || e.key === 'ArrowRight') && higher !== undefined) onChange(higher);
+    else if ((e.key === 'ArrowDown' || e.key === 'ArrowLeft') && lower !== undefined) onChange(lower);
+    else return;
+    e.preventDefault();
+  };
+  const round = 'grid h-9 w-9 place-items-center rounded-full bg-surface text-ink transition-[transform,opacity] active:scale-90 disabled:opacity-30';
+  return (
+    <div role="spinbutton" tabIndex={0} aria-label={label} aria-valuenow={value} aria-valuetext={format(value)} aria-valuemin={steps[0]} aria-valuemax={steps[steps.length - 1]} onKeyDown={key}
+      className="inline-flex h-12 shrink-0 items-center rounded-full bg-ink/[0.06] p-1.5">
+      <button type="button" tabIndex={-1} className={round} disabled={lower === undefined} onClick={() => onChange(lower!)} aria-label={`${label}: less`}><Minus className="h-4 w-4" /></button>
+      <span className="num min-w-[4.25rem] text-center text-[17px] font-semibold">{format(value)}</span>
+      <button type="button" tabIndex={-1} className={round} disabled={higher === undefined} onClick={() => onChange(higher!)} aria-label={`${label}: more`}><Plus className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
+// ---------- Type pieces ----------
+/** Two-tone headline: first line in ink, second line in grey. */
+export function TwoTone({ a, b, className = '' }: { a: ReactNode; b: ReactNode; className?: string }) {
+  return <h1 className={`two-tone ${className}`}><span>{a}</span> <span>{b}</span></h1>;
+}
+/** Small grey label with the value underneath. */
+export function Fact({ label, children, size = 'md' }: { label: string; children: ReactNode; size?: 'md' | 'lg' }) {
+  return (
+    <span className="block">
+      <span className="block text-[13px] leading-tight text-ink-2">{label}</span>
+      <span className={`num mt-1 block font-semibold leading-tight tracking-[-0.01em] ${size === 'lg' ? 'text-[20px]' : 'text-[16px]'}`}>{children}</span>
+    </span>
   );
 }
 
@@ -45,10 +87,10 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-[28px] w-[48px] shrink-0 rounded-full transition-colors duration-200 ${checked ? 'bg-good' : 'bg-surface-3'}`}
+      className={`relative h-[28px] w-[48px] shrink-0 rounded-full transition-colors duration-200 ${checked ? 'bg-ink' : 'bg-surface-3'}`}
     >
       <span
-        className="absolute top-[3px] h-[22px] w-[22px] rounded-full bg-white shadow-[0_1px_3px_rgb(0_0_0/.25)] transition-[left] duration-200 ease-[var(--ease-out-quint)]"
+        className="absolute top-[3px] h-[22px] w-[22px] rounded-full bg-surface transition-[left] duration-200 ease-[var(--ease-out-quint)]"
         style={{ left: checked ? 23 : 3 }}
       />
     </button>
@@ -61,7 +103,7 @@ export function Field({ label, hint, htmlFor, children }: { label: string; hint?
     <div>
       <label className="label" htmlFor={htmlFor}>{label}</label>
       {children}
-      {hint && <p className="mt-1.5 text-[12px] leading-snug text-ink-3">{hint}</p>}
+      {hint && <p className="mt-2 text-[13px] leading-snug text-ink-2">{hint}</p>}
     </div>
   );
 }
@@ -120,7 +162,7 @@ function DialogView({ ask, onClose }: { ask: Ask; onClose: (v: string | boolean 
   };
   return (
     <div className="fixed inset-0 z-[100] grid place-items-center bg-black/30 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose(cancelValue)}>
-      <form onSubmit={submit} role="dialog" aria-modal aria-labelledby="dlg-title" className="animate-sheet w-full max-w-sm rounded-2xl bg-surface p-6 shadow-pop">
+      <form onSubmit={submit} role="dialog" aria-modal aria-labelledby="dlg-title" className="animate-sheet w-full max-w-md rounded-3xl bg-surface p-7 shadow-pop">
         <h2 id="dlg-title" className="t-title2">{ask.title}</h2>
         {ask.message && <p className="t-body mt-2 text-ink-2">{ask.message}</p>}
         {ask.input && (
@@ -184,7 +226,7 @@ export function Menu({ button, children, align = 'right', up = false }: { button
       <div onClick={() => setOpen((o) => !o)}>{button}</div>
       {open &&
         createPortal(
-          <div ref={panel} role="menu" onClick={() => setOpen(false)} className="animate-pop fixed z-50 min-w-52 rounded-xl bg-surface p-1.5 shadow-pop" style={pos}>
+          <div ref={panel} role="menu" onClick={() => setOpen(false)} className="animate-pop fixed z-50 min-w-56 rounded-3xl bg-surface p-2 shadow-pop" style={pos}>
             {children}
           </div>,
           document.body,
@@ -192,16 +234,16 @@ export function Menu({ button, children, align = 'right', up = false }: { button
     </div>
   );
 }
-export const menuItem = 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[14px] text-ink hover:bg-surface-2 disabled:opacity-50 disabled:hover:bg-transparent';
+export const menuItem = 'flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-[15px] font-medium text-ink hover:bg-surface-2 disabled:opacity-50 disabled:hover:bg-transparent';
 
 // ---------- Empty state ----------
 export function EmptyState({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
   return (
     <div className="animate-fade-up flex flex-col items-center px-6 py-20 text-center">
       <div className="relative mb-7 h-16 w-24" aria-hidden>
-        <div className="absolute inset-x-6 top-0 h-12 rounded-lg bg-surface-3" />
-        <div className="absolute inset-x-3 top-2 h-12 rounded-lg bg-surface-2 shadow-card" />
-        <div className="absolute inset-x-0 top-4 h-12 rounded-lg bg-surface shadow-float" />
+        <div className="absolute inset-x-6 top-0 h-12 rounded-2xl bg-surface-3" />
+        <div className="absolute inset-x-3 top-2 h-12 rounded-2xl bg-ink/20" />
+        <div className="absolute inset-x-0 top-4 h-12 rounded-2xl bg-ink" />
       </div>
       <h2 className="t-title2">{title}</h2>
       {text && <p className="t-body mt-2 max-w-sm text-ink-2">{text}</p>}
@@ -214,8 +256,8 @@ export function EmptyState({ title, text, children }: { title: string; text?: st
 export function LiveDot({ className = '' }: { className?: string }) {
   return (
     <span className={`relative inline-flex h-2 w-2 ${className}`} aria-hidden>
-      <span className="absolute inset-0 rounded-full bg-good" style={{ animation: 'pulse-dot 1.6s ease-in-out infinite' }} />
-      <span className="relative h-2 w-2 rounded-full bg-good" />
+      <span className="absolute inset-0 rounded-full bg-good-fill" style={{ animation: 'pulse-dot 1.6s ease-in-out infinite' }} />
+      <span className="relative h-2 w-2 rounded-full bg-good-fill" />
     </span>
   );
 }

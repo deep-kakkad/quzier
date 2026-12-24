@@ -59,8 +59,10 @@ export interface Slide {
   imageUrl?: string;
   /** Result chart for choice slides. */
   chart?: ChartStyle;
-  /** Quiz slides: faster correct answers earn more points (default on). Off = 1000 for every correct answer. */
+  /** Quiz slides: faster correct answers earn more points (default on). Off = full points for every correct answer. */
   speedBonus?: boolean;
+  /** Most points a correct answer can earn (default 1000). */
+  points?: number;
   /** Seconds before voting closes automatically. 0 = no timer. */
   timer: number;
 }
@@ -117,7 +119,9 @@ export const isMulti = (s: { type: SlideType; multi?: boolean }) => s.type === '
 /** Slides answered by picking one option, shown as bars or dots. */
 export const isChoice = (t: SlideType) => t === 'mcq' || t === 'ynm' || t === 'quiz' || t === 'tf';
 
-export const TIMER_CHOICES = [0, 10, 20, 30, 60];
+export const TIMER_CHOICES = [0, 5, 10, 15, 20, 25, 30, 45, 60, 90, 120];
+export const DEFAULT_POINTS = 1000;
+export const POINT_CHOICES = Array.from({ length: 20 }, (_, i) => (i + 1) * 100);
 export const MAX_IMAGE_CHARS = 1_500_000; // ~1.1 MB image as a data URL
 
 export function newSlide(type: SlideType, id: string): Slide {

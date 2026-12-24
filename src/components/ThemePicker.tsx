@@ -7,7 +7,7 @@ import type { ThemeId } from '../../shared/types';
 export function ThemeSwatch({ theme, className = '' }: { theme: ThemeMeta; className?: string }) {
   const p = theme.preview;
   return (
-    <span className={`relative block overflow-hidden rounded-lg ${className}`} style={{ background: p.bg }} aria-hidden>
+    <span className={`relative block overflow-hidden rounded-xl ${className}`} style={{ background: p.bg }} aria-hidden>
       <span className="absolute inset-x-[12%] top-[16%] h-[11%] rounded-[2px]" style={{ background: p.ink, opacity: 0.9, width: '52%', fontFamily: p.serif ? 'serif' : undefined }} />
       <span className="absolute inset-x-[12%] top-[34%] h-[6%] rounded-[2px]" style={{ background: p.ink, opacity: 0.35, width: '34%' }} />
       <span className="absolute inset-x-[12%] bottom-[14%] flex gap-[6%]">
@@ -38,11 +38,11 @@ export default function ThemePicker({ value, onChange }: { value: ThemeId; onCha
   const current = themeMeta(value);
   return (
     <div className="relative" ref={ref}>
-      <button className="btn-ghost" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox">
+      <button className="btn-secondary" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="listbox">
         <Palette className="h-4 w-4" /> <span className="hidden sm:inline">{current.name}</span>
       </button>
       {open && (
-        <div role="listbox" aria-label="Slide theme" className="animate-pop absolute right-0 top-full z-30 mt-2 w-[26rem] rounded-2xl bg-surface p-2 shadow-pop">
+        <div role="listbox" aria-label="Slide theme" className="animate-pop absolute right-0 top-full z-30 mt-2 w-[32rem] rounded-3xl bg-surface p-3 shadow-pop">
           <p className="eyebrow px-2.5 pt-2 pb-2">Slide theme</p>
           <div className="grid grid-cols-2 gap-1.5">
             {THEMES.map((t) => {
@@ -56,13 +56,13 @@ export default function ThemePicker({ value, onChange }: { value: ThemeId; onCha
                     onChange(t.id);
                     setOpen(false);
                   }}
-                  className={`flex items-center gap-3 rounded-xl p-2 text-left transition-[background-color,box-shadow] ${on ? 'bg-surface-2 shadow-[inset_0_0_0_2px_var(--cp-accent)]' : 'hover:bg-surface-2'}`}
+                  className={`flex items-center gap-3 rounded-2xl p-2 text-left transition-[background-color,box-shadow] ${on ? 'bg-surface-2 shadow-[inset_0_0_0_2px_var(--cp-ink)]' : 'hover:bg-surface-2'}`}
                 >
                   <ThemeSwatch theme={t} className="h-14 w-24 shrink-0 shadow-card" />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-[14px] font-medium">
                       {t.name}
-                      {on && <Check className="h-3.5 w-3.5 text-accent" strokeWidth={2.5} />}
+                      {on && <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-on-accent"><Check className="h-3 w-3" strokeWidth={3} /></span>}
                     </span>
                     <span className="block truncate text-[12px] text-ink-2">{t.blurb}</span>
                   </span>

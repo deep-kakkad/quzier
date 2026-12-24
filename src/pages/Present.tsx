@@ -10,7 +10,7 @@ import ResultView from '../components/ResultView';
 import QR from '../components/QR';
 import TimerRing from '../components/TimerRing';
 import Logo from '../components/Logo';
-import { LiveDot, useDialog } from '../components/ui';
+import { LiveDot, TwoTone, useDialog } from '../components/ui';
 import { Avatar } from '../lib/avatars';
 import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
@@ -116,25 +116,26 @@ export default function Present() {
   return (
     <div className="desk flex h-dvh flex-col text-ink" data-slide-theme={view.theme}>
       {view.phase !== 'lobby' && view.phase !== 'ended' && (
-        <header className="flex h-12 shrink-0 items-center justify-between px-8 text-[15px] text-ink-2 lg:px-12">
+        <header className="flex h-14 shrink-0 items-center justify-between px-8 text-[16px] text-ink-2 lg:px-12">
           <span className="flex items-center gap-3">
             <span>Join at <span className="font-medium text-ink">{joinHost}</span></span>
-            <span className="num rounded-md bg-surface px-2 py-0.5 font-semibold tracking-[0.12em] text-ink shadow-card">{fmtCode(view.code)}</span>
+            <span className="num rounded-full bg-surface px-3.5 py-1 font-semibold tracking-[0.06em] text-ink">{fmtCode(view.code)}</span>
           </span>
-          <span className="flex items-center gap-4 text-[13px]">
+          <span className="flex items-center gap-4 text-[15px]">
             {!online && <span className="chip bg-warn-soft text-warn">Reconnecting…</span>}
-            {view.index >= 0 && view.phase !== 'podium' && <span className="num text-ink-3">{view.index + 1} / {view.total}</span>}
+            {view.index >= 0 && view.phase !== 'podium' && <span className="num text-ink-2">{view.index + 1} of {view.total}</span>}
           </span>
         </header>
       )}
       {view.index >= 0 && view.phase !== 'podium' && view.phase !== 'ended' && (
-        <div className="mx-6 mb-2 h-[3px] shrink-0 overflow-hidden rounded-full bg-ink/10 lg:mx-8" aria-hidden>
+        <div className="mx-6 mb-3 h-1.5 shrink-0 overflow-hidden rounded-full bg-ink/10 lg:mx-8" aria-hidden>
           <div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-[var(--ease-out-quint)]" style={{ width: `${((view.index + 1) / view.total) * 100}%` }} />
         </div>
       )}
 
       <div className="relative min-h-0 flex-1 px-6 pt-1 pb-3 lg:px-8">
       <div
+        data-tiles={view.phase === 'lobby' || view.phase === 'podium' || view.phase === 'ended' ? '' : undefined}
         className="theme-bg stage relative h-full overflow-y-auto rounded-[28px] bg-canvas"
         data-slide-theme={view.theme}
         data-state={view.phase === 'open' ? 'open' : view.phase === 'revealed' || view.phase === 'correct' ? 'revealed' : undefined}
@@ -151,7 +152,7 @@ export default function Present() {
           {floaters.map((f) => (
             <span key={f.id} className="absolute bottom-24 flex flex-col items-center" style={{ left: `${f.x}%`, animation: 'floatUp 2.6s ease-out forwards' }}>
               <span className="text-5xl">{f.emoji}</span>
-              {f.nickname && <span className="mt-1 rounded-md bg-surface/90 px-1.5 py-0.5 text-[13px] font-medium text-ink shadow-card">{f.nickname}</span>}
+              {f.nickname && <span className="mt-1 rounded-full bg-surface/90 px-2.5 py-0.5 text-[13px] font-medium text-ink shadow-card">{f.nickname}</span>}
             </span>
           ))}
         </div>
@@ -187,26 +188,25 @@ function Wrap({ summary, title, onResults }: { summary: EndSummary; title: strin
       <div className="mt-12 flex flex-wrap gap-x-14 gap-y-8">
         {stats.map((s, i) => (
           <div key={s.label} className="animate-fade-up" style={{ animationDelay: `${120 + i * 80}ms` }}>
-            <Big value={s.value} />
-            <p className="mt-2 text-[17px] text-ink-2">{s.label}</p>
+            <p className="flex items-baseline gap-3"><Big value={s.value} /><span className="text-[20px] text-ink-2">{s.label}</span></p>
           </div>
         ))}
       </div>
       {(summary.hardest || summary.topQuestion) && (
         <div className="mt-12 grid gap-4 md:grid-cols-2">
           {summary.hardest && (
-            <div className="animate-fade-up rounded-2xl bg-surface p-6 shadow-card" style={{ animationDelay: '460ms' }}>
+            <div className="animate-fade-up rounded-3xl bg-surface p-7 shadow-card" style={{ animationDelay: '460ms' }}>
               <p className="eyebrow mb-3">Hardest question · <span className="num">{summary.hardest.correctPct}%</span> got it</p>
-              <p className="text-[22px] font-medium leading-snug text-balance">{summary.hardest.question}</p>
+              <p className="text-[24px] font-semibold leading-snug tracking-[-0.02em] text-balance">{summary.hardest.question}</p>
               {summary.easiest && summary.easiest.question !== summary.hardest.question && (
                 <p className="t-footnote mt-4 num">Easiest: {summary.easiest.question} · {summary.easiest.correctPct}%</p>
               )}
             </div>
           )}
           {summary.topQuestion && (
-            <div className="animate-fade-up rounded-2xl bg-surface p-6 shadow-card" style={{ animationDelay: '540ms' }}>
+            <div className="animate-fade-up rounded-3xl bg-surface p-7 shadow-card" style={{ animationDelay: '540ms' }}>
               <p className="eyebrow mb-3 flex items-center gap-1.5"><MessageSquare className="h-3.5 w-3.5" /> Most upvoted · <span className="num">{summary.topQuestion.votes}</span></p>
-              <p className="text-[22px] font-medium leading-snug text-balance">{summary.topQuestion.text}</p>
+              <p className="text-[24px] font-semibold leading-snug tracking-[-0.02em] text-balance">{summary.topQuestion.text}</p>
               <p className="t-footnote mt-4">{summary.topQuestion.author}</p>
             </div>
           )}
@@ -223,40 +223,38 @@ function Wrap({ summary, title, onResults }: { summary: EndSummary; title: strin
 function Big({ value }: { value: string }) {
   const n = parseInt(value, 10);
   const shown = useCountUp(0, Number.isFinite(n) ? n : 0, true, 900, 200);
-  return <p className="num text-[64px] font-semibold leading-none tracking-[-0.03em]">{Number.isFinite(n) ? value.replace(String(n), String(shown)) : value}</p>;
+  return <span className="figure text-[84px]">{Number.isFinite(n) ? value.replace(String(n), String(shown)) : value}</span>;
 }
 
 function Lobby({ view, joinUrl, joinHost, onKick, onReset }: { view: HostView; joinUrl: string; joinHost: string; onKick: (id: string) => void; onReset: (id: string) => void }) {
   const n = view.participants.length;
   return (
-    <div className="mx-auto grid h-full max-w-6xl grid-cols-6 grid-rows-[auto_1fr] gap-4 p-6 lg:p-8">
-      <div className="animate-fade-up col-span-4 flex flex-col justify-between rounded-3xl bg-surface p-8 shadow-card lg:p-10">
+    <div className="mx-auto grid max-w-6xl gap-4 p-4 md:h-full md:grid-cols-6 md:grid-rows-[auto_1fr] md:p-5 lg:p-6">
+      <div className="animate-fade-up flex flex-col justify-between rounded-3xl bg-surface p-6 md:col-span-4 md:p-8 shadow-card lg:p-10">
         <p className="eyebrow">{view.title}</p>
         <div>
-          <p className="text-[22px] text-ink-2 lg:text-[24px]">
-            Go to <span className="font-semibold text-ink">{joinHost}</span> and enter
-          </p>
-          <p data-join-code className="num mt-2 text-[clamp(4rem,11vw,9rem)] font-semibold leading-none tracking-[-0.02em]">{fmtCode(view.code)}</p>
+          <TwoTone className="mt-1 text-[26px] [overflow-wrap:anywhere] md:text-[30px] lg:text-[38px]" a={<>Go to {joinHost}</>} b="and enter this code" />
+          <p data-join-code className="figure mt-3 whitespace-nowrap text-[clamp(3.75rem,12.5vw,10.5rem)] !font-medium">{fmtCode(view.code)}</p>
         </div>
       </div>
-      <div className="animate-fade-up col-span-2 row-span-2 flex flex-col items-center justify-center gap-4 rounded-3xl bg-surface p-6 shadow-card" style={{ animationDelay: '80ms' }}>
+      <div className="animate-fade-up flex md:col-span-2 md:row-span-2 flex-col items-center justify-center gap-4 rounded-3xl bg-surface p-6 shadow-card" style={{ animationDelay: '80ms' }}>
         <div className="rounded-2xl bg-white p-3"><QR text={joinUrl} className="h-44 w-44 rounded-md lg:h-56 lg:w-56" /></div>
-        <p className="t-body text-center text-ink-3">Point your phone camera here</p>
+        <p className="t-body text-center text-ink-2">Point your phone camera here</p>
       </div>
-      <div className="animate-fade-up col-span-3 flex min-h-0 flex-col rounded-3xl bg-surface p-6 shadow-card" style={{ animationDelay: '160ms' }}>
+      <div className="animate-fade-up flex min-h-0 md:col-span-3 flex-col rounded-3xl bg-surface p-6 shadow-card" style={{ animationDelay: '160ms' }}>
         <p className="t-body mb-4 flex items-center gap-2.5 text-ink-2">
           {n === 0 ? <><LiveDot /> Waiting for students to join…</> : <><Users className="h-4 w-4" /> Who’s here</>}
         </p>
         <div className="flex flex-wrap content-start gap-2 overflow-y-auto">
           {view.participants.map((p) => (
-            <span key={p.id} className={`animate-pop group inline-flex h-11 items-center gap-2 rounded-xl pl-2 pr-4 text-[18px] font-medium ${p.connected ? 'bg-surface-2' : 'bg-surface-2 text-ink-3'}`}>
+            <span key={p.id} className={`animate-pop group inline-flex h-12 items-center gap-2.5 rounded-full pl-2 pr-5 text-[18px] font-medium ${p.connected ? 'bg-surface-2' : 'bg-surface-2 text-ink-3'}`}>
               <Avatar id={p.avatar} size={28} />
               {p.nickname}
               <span className="-mr-2.5 ml-0.5 hidden items-center group-hover:flex">
-                <button onClick={() => onReset(p.id)} className="rounded-md p-1 text-ink-3 hover:bg-surface-3 hover:text-ink" aria-label={`Reset the name of ${p.nickname}`} title="Replace with a neutral name">
+                <button onClick={() => onReset(p.id)} className="rounded-full p-1.5 text-ink-2 hover:bg-surface-3 hover:text-ink" aria-label={`Reset the name of ${p.nickname}`} title="Replace with a neutral name">
                   <RotateCcw className="h-4 w-4" />
                 </button>
-                <button onClick={() => onKick(p.id)} className="rounded-md p-1 text-ink-3 hover:bg-bad-soft hover:text-bad" aria-label={`Remove ${p.nickname}`} title="Remove from session">
+                <button onClick={() => onKick(p.id)} className="rounded-full p-1.5 text-ink-2 hover:bg-bad-soft hover:text-bad" aria-label={`Remove ${p.nickname}`} title="Remove from session">
                   <X className="h-4 w-4" />
                 </button>
               </span>
@@ -264,12 +262,12 @@ function Lobby({ view, joinUrl, joinHost, onKick, onReset }: { view: HostView; j
           ))}
         </div>
       </div>
-      <div className="animate-fade-up col-span-1 flex flex-col justify-between rounded-3xl bg-ink p-6 text-ink-inverse shadow-card" style={{ animationDelay: '240ms' }}>
+      <div className="animate-fade-up flex flex-col justify-between gap-4 md:col-span-1 rounded-3xl bg-ink p-6 text-ink-inverse shadow-card" style={{ animationDelay: '240ms' }}>
         <Users className="h-5 w-5 opacity-70" />
-        <div>
+        <p className="flex flex-wrap items-baseline gap-x-2">
           <Big value={String(n)} />
-          <p className="mt-1 text-[15px] opacity-70">{n === 1 ? 'student' : 'students'}</p>
-        </div>
+          <span className="text-[17px] opacity-65">{n === 1 ? 'student' : 'students'}</span>
+        </p>
       </div>
     </div>
   );
@@ -277,7 +275,7 @@ function Lobby({ view, joinUrl, joinHost, onKick, onReset }: { view: HostView; j
 
 function Row({ i, children }: { i: number; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-5 rounded-2xl bg-surface px-6 py-5 text-[26px] font-medium shadow-card lg:text-[30px]" style={{ animation: `fade-up .5s ${i * 60}ms var(--ease-out-quint) both` }}>
+    <div className="flex items-center gap-5 rounded-3xl bg-surface px-5 py-5 text-[26px] font-semibold tracking-[-0.02em] shadow-card lg:text-[30px]" style={{ animation: `fade-up .5s ${i * 60}ms var(--ease-out-quint) both` }}>
       {children}
     </div>
   );
@@ -299,7 +297,7 @@ function Words({ text }: { text: string }) {
 function SlideHeading({ slide, right }: { slide: Slide; right?: React.ReactNode }) {
   const Icon = SLIDE_ICONS[slide.type];
   return (
-    <div className="mb-10 flex items-start justify-between gap-8">
+    <div className="mb-[clamp(20px,4.5vh,40px)] flex items-start justify-between gap-8">
       <div className="animate-fade-up">
         <p className="eyebrow mb-4 flex items-center gap-1.5"><Icon className="h-3.5 w-3.5" /> {isScored(slide) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
         <h1 className="t-display text-balance"><Words text={slide.question} /></h1>
@@ -337,7 +335,7 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
         {revealed ? (
           <ResultView slide={slide} result={view.result!} size="xl" onToggleText={(key, hide) => act(hide ? 'hideText' : 'showText', { key })} sketchUrl={(pid) => `/api/sessions/${view.sessionId}/sketch/${slide.id}/${pid}`} />
         ) : slide.type === 'type' ? (
-          <div className="animate-fade-up rounded-3xl border-2 border-dashed border-line-strong p-16 text-center text-[26px] text-ink-3">
+          <div className="animate-fade-up rounded-3xl bg-surface p-16 text-center text-[28px] text-ink-2">
             Type your answer on your phone
           </div>
         ) : slide.type === 'scale' ? (
@@ -356,7 +354,7 @@ function SlideStage({ view, act }: { view: HostView; act: Act }) {
           <div className={`grid gap-3 ${slide.options.length > 3 && slide.type !== 'rank' ? 'md:grid-cols-2' : ''}`}>
             {displayOrder(slide).map((i, pos) => (
               <Row key={i} i={pos}>
-                <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-xl text-xl font-semibold text-white" style={{ background: optionColor(i) }}>
+                <span className="num grid h-12 w-12 shrink-0 place-items-center rounded-2xl text-[22px] font-semibold text-on-opt" style={{ background: optionColor(i) }}>
                   {slide.type === 'rank' ? (slide.graded ? '•' : pos + 1) : letter(i)}
                 </span>
                 {slide.options[i]}
@@ -394,7 +392,7 @@ function CorrectBoard({ round, slide }: { round: RoundSummary; slide: Slide }) {
           <span className="num">{round.correct.length}</span> of <span className="num">{total}</span> got it right
         </h1>
         <p className="mt-4 text-[22px] text-ink-2">
-          Answer <span className="font-semibold text-good">{answer}</span>
+          <span className="inline-flex items-center gap-2 rounded-full bg-good-fill px-5 py-2 font-semibold text-on-good"><Check className="h-5 w-5" strokeWidth={2.75} />{answer}</span>
         </p>
       </div>
 
@@ -407,7 +405,7 @@ function CorrectBoard({ round, slide }: { round: RoundSummary; slide: Slide }) {
       )}
       {round.correct.length > shown.length && <p className="mt-4 text-center text-ink-3">+ {round.correct.length - shown.length} more</p>}
       <p className="num mt-auto pt-10 text-[14px] text-ink-3">
-        {round.wrong} wrong, {round.missed} didn’t answer. {round.speedBonus ? 'Faster answers earn up to 1000 points.' : '1000 points per correct answer.'}
+        {round.wrong} wrong, {round.missed} didn’t answer. {round.speedBonus ? `Faster answers earn up to ${(slide.points ?? 1000).toLocaleString()} points.` : `${(slide.points ?? 1000).toLocaleString()} points per correct answer.`}
       </p>
     </div>
   );
@@ -421,13 +419,13 @@ function CorrectRow({ pos, entry, delay, speedBonus, fastest }: { pos: number; e
   }, [delay]);
   const points = useCountUp(0, entry.points, go, 800);
   return (
-    <li className={`relative transition-[background-color,box-shadow,transform] duration-500 ${fastest ? 'rounded-2xl bg-surface shadow-float -translate-y-1' : ''}`} style={{ animation: `fade-up .4s ${delay}ms var(--ease-out-quint) both` }}>
+    <li className={`relative transition-[background-color,box-shadow,transform] duration-500 ${fastest ? 'rounded-3xl bg-surface shadow-float -translate-y-1' : ''}`} style={{ animation: `fade-up .4s ${delay}ms var(--ease-out-quint) both` }}>
       <div className="flex items-center gap-5 px-4 py-3.5 text-[28px]">
         <span className="num w-8 text-right text-[20px] text-ink-3">{pos}</span>
         <Avatar id={entry.avatar} size={40} />
-        <span className="flex-1 font-medium">{entry.nickname}{fastest && <span className="ml-3 inline-flex items-center gap-1 align-middle text-[16px] font-medium text-accent"><Zap className="h-4 w-4" /> fastest</span>}</span>
+        <span className="flex-1 font-medium">{entry.nickname}{fastest && <span className="ml-3 inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 align-middle text-[15px] font-semibold text-on-accent"><Zap className="h-4 w-4" /> fastest</span>}</span>
         {speedBonus && <span className="num text-lg text-ink-2">{seconds(entry.ms)}</span>}
-        <span className="num w-24 text-right font-semibold text-good">+{points}</span>
+        <span className="figure w-32 text-right text-[34px]">+{points}</span>
       </div>
       {!fastest && <span className="rule-draw absolute inset-x-4 bottom-0 h-px bg-line-strong" style={{ animationDelay: `${delay + 150}ms` }} />}
     </li>
@@ -470,30 +468,30 @@ function LeaderRow({ entry, max, top, live }: { entry: RankEntry; max: number; t
   const moved = (entry.prevRank ?? entry.rank) - entry.rank;
   return (
     <li className="absolute inset-x-0 flex items-center gap-4 transition-[top] duration-700 ease-[var(--ease-out-quint)]" style={{ top, height: ROW_H - 10 }}>
-      <span className="num w-8 text-right text-[26px] font-semibold text-ink-3">{live ? entry.rank : entry.prevRank ?? entry.rank}</span>
+      <span className="figure w-8 text-right text-[32px] text-ink-2">{live ? entry.rank : entry.prevRank ?? entry.rank}</span>
       <span className="flex w-8 justify-center" aria-label={moved > 0 ? `up ${moved}` : moved < 0 ? `down ${-moved}` : 'no change'}>
         {live && moved > 0 && <span className="num animate-pop flex items-center text-[14px] font-semibold text-good"><ArrowUp className="h-4 w-4" />{moved}</span>}
         {live && moved < 0 && <span className="num animate-pop flex items-center text-[14px] font-semibold text-bad"><ArrowDown className="h-4 w-4" />{-moved}</span>}
         {live && moved === 0 && <Minus className="h-4 w-4 text-ink-3" />}
       </span>
-      <div className="relative h-full flex-1 overflow-hidden rounded-2xl bg-surface shadow-card">
-        <div className="absolute inset-y-0 left-0 bg-surface-2 transition-[width] duration-1000 ease-[var(--ease-out-quint)]" style={{ width: `${(100 * score) / max}%` }} />
-        <div className="relative flex h-full items-center justify-between px-5 text-[26px]">
+      <div className="relative h-full flex-1 overflow-hidden rounded-full bg-surface shadow-card">
+        <div className="absolute inset-y-0 left-0 rounded-full bg-ink/[0.07] transition-[width] duration-1000 ease-[var(--ease-out-quint)]" style={{ width: `${(100 * score) / max}%` }} />
+        <div className="relative flex h-full items-center justify-between pr-6 pl-3 text-[26px]">
           <span className="flex items-center gap-3 font-medium">
             <Avatar id={entry.avatar} size={34} />
             {entry.nickname}
-            {live && entry.rank === 1 && <Crown className="h-5 w-5 text-warn" />}
+            {live && entry.rank === 1 && <Crown className="h-5 w-5" />}
             {live && (entry.streak ?? 0) >= 3 && (
-              <span className="num animate-pop ml-1 inline-flex items-center gap-0.5 rounded-md bg-warn-soft px-1.5 py-0.5 text-[14px] font-semibold text-warn" title={`${entry.streak} correct in a row`}>
+              <span className="num animate-pop ml-1 inline-flex items-center gap-0.5 rounded-full bg-warn-soft px-2.5 py-0.5 text-[14px] font-semibold text-warn" title={`${entry.streak} correct in a row`}>
                 <Flame className="h-4 w-4" />{entry.streak}
               </span>
             )}
           </span>
           <span className="flex items-center gap-4">
             {gained > 0 && (
-              <span className={`chip num bg-good-soft text-good transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}>+{gained}</span>
+              <span className={`chip num bg-good-fill text-on-good transition-opacity duration-500 ${live ? 'opacity-100' : 'opacity-0'}`}>+{gained}</span>
             )}
-            <span className="num w-28 text-right font-semibold">{score.toLocaleString()}</span>
+            <span className="figure w-28 text-right text-[32px]">{score.toLocaleString()}</span>
           </span>
         </div>
       </div>
@@ -522,11 +520,11 @@ function Podium({ entries }: { entries: RankEntry[] }) {
                 style={i === 1 ? { boxShadow: 'var(--cp-shadow-float), 0 0 0 3px var(--cp-accent)' } : undefined}
               >
                 {i === 1 && <span className="shimmer pointer-events-none absolute inset-0 rounded-[28px]" aria-hidden />}
-                {i === 1 && <Crown className="absolute -top-5 h-9 w-9 text-warn drop-shadow" />}
+                {i === 1 && <Crown className="absolute -top-5 h-9 w-9 fill-accent" />}
                 <Avatar id={e.avatar} size={i === 1 ? 112 : 80} />
                 <span className={`mt-4 max-w-full truncate font-semibold ${i === 1 ? 'text-[32px]' : 'text-[24px]'}`}>{e.nickname}</span>
-                <span className="num mt-1 text-lg text-ink-2">{e.score.toLocaleString()} points</span>
-                <span className={`eyebrow mt-4 rounded-full px-3 py-1 ${i === 1 ? 'bg-accent text-white' : 'bg-surface-2'}`}>{medal[i]}</span>
+                <span className="mt-2 flex items-baseline gap-1.5 text-[17px] text-ink-2"><span className="figure text-[34px] text-ink">{e.score.toLocaleString()}</span> points</span>
+                <span className={`eyebrow mt-4 rounded-full px-3 py-1 ${i === 1 ? 'bg-accent !text-on-accent' : 'bg-surface-2'}`}>{medal[i]}</span>
               </div>
             </div>
           ) : (
@@ -553,18 +551,18 @@ function QaPanel({ qa, act }: { qa: QaQuestion[]; act: Act }) {
         {visible.length === 0 && <p className="text-[22px] text-ink-3">No questions yet. Students can ask from the Q&amp;A button on their phones.</p>}
         <ul className="space-y-3">
           {visible.map((q, i) => (
-            <li key={q.id} className={`flex items-start gap-6 rounded-2xl bg-surface p-5 shadow-card transition-opacity ${q.answered ? 'opacity-45' : ''}`} style={{ animation: `fade-up .4s ${i * 50}ms var(--ease-out-quint) both` }}>
-              <span className="flex w-14 shrink-0 flex-col items-center rounded-xl bg-surface-2 py-2">
+            <li key={q.id} className={`flex items-start gap-6 rounded-3xl bg-surface p-5 shadow-card `} style={{ animation: `fade-up .4s ${i * 50}ms var(--ease-out-quint) both` }}>
+              <span className="flex w-14 shrink-0 flex-col items-center rounded-2xl bg-surface-2 py-2.5">
                 <ArrowUp className="h-4 w-4 text-ink-3" />
                 <span className="num text-[22px] font-semibold">{q.votes}</span>
               </span>
               <div className="min-w-0 flex-1">
-                <p className={`text-[26px] leading-snug lg:text-[28px] ${q.answered ? 'line-through' : ''}`}>{q.text}</p>
+                <p className={`text-[26px] leading-snug lg:text-[28px] ${q.answered ? 'text-ink-3 line-through' : ''}`}>{q.text}</p>
                 <p className="t-footnote mt-1.5">{q.author}</p>
               </div>
-              <div className="flex shrink-0 gap-1">
-                <button className="btn-ghost" onClick={() => act('qaAnswered', { questionId: q.id })}><Check className="h-4 w-4" /> {q.answered ? 'Undo' : 'Answered'}</button>
-                <button className="btn-ghost btn-icon text-ink-3" onClick={() => act('qaHide', { questionId: q.id })} aria-label="Hide question"><EyeOff className="h-4 w-4" /></button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button className={q.answered ? 'btn-done animate-done' : 'btn-ghost'} aria-pressed={q.answered} title={q.answered ? 'Undo' : undefined} onClick={() => act('qaAnswered', { questionId: q.id })}><Check className="h-4 w-4" strokeWidth={q.answered ? 2.75 : 2} /> Answered</button>
+                <button className="icon-btn h-12 w-12" onClick={() => act('qaHide', { questionId: q.id })} aria-label="Hide question"><EyeOff className="h-4 w-4" /></button>
               </div>
             </li>
           ))}
@@ -586,29 +584,29 @@ function Controls({ view, connected, act, onEnd }: { view: HostView; connected: 
 
   // Right padding keeps buttons clear of the "Powered by Netlify" badge (fixed, 201x64, bottom-right) on free hosting.
   return (
-    <div className="flex shrink-0 flex-wrap items-center gap-2 bg-surface/80 px-4 pt-3 pb-[76px] shadow-[0_-1px_0_var(--cp-line)] backdrop-blur-xl sm:pb-3 sm:pl-6 sm:pr-[220px]">
+    <div className="mx-4 mb-[76px] flex shrink-0 flex-wrap items-center gap-2 rounded-[32px] bg-surface p-2 sm:mb-4 sm:pr-[190px] lg:mx-8">
       <button className="btn-ghost" onClick={() => act('prev')} disabled={view.phase === 'lobby'}><ArrowLeft className="h-4 w-4" /> Back</button>
 
       <div className="flex flex-1 items-center justify-center gap-2">
         {interactive && ['open', 'closed', 'revealed'].includes(view.phase) ? (
-          <span className="num chip h-9 bg-surface-2 px-3.5 text-[14px]" aria-live="polite">
-            <span className="font-semibold">{view.answered}</span><span className="text-ink-3">/ {connected} answered</span>
+          <span className="mr-2 flex items-baseline gap-1.5" aria-live="polite">
+            <span className="figure text-[34px]">{view.answered}</span><span className="num text-[15px] text-ink-2">of {connected} answered</span>
           </span>
         ) : (
-          <span className="num flex items-center gap-1.5 text-[14px] text-ink-2"><Users className="h-4 w-4" />{connected} connected</span>
+          <span className="mr-2 flex items-baseline gap-1.5"><span className="figure text-[34px]">{connected}</span><span className="text-[15px] text-ink-2">connected</span></span>
         )}
         {interactive && view.phase === 'open' && <button className="btn-ghost" onClick={() => act('close')}><Lock className="h-4 w-4" /> Close voting</button>}
         {(view.phase === 'leaderboard' || view.phase === 'correct') && <button className="btn-ghost" onClick={() => act('results')}>Back to results</button>}
         {view.confused > 0 && view.phase !== 'lobby' && (
-          <span className="chip h-9 bg-warn-soft px-3 text-[14px] text-warn" aria-live="polite"><CircleHelp className="h-4 w-4" /><span className="num">{view.confused}</span> confused</span>
+          <span className="chip h-12 bg-warn-soft px-4 text-[15px] text-warn" aria-live="polite"><CircleHelp className="h-4 w-4" /><span className="num">{view.confused}</span> confused</span>
         )}
         <button className={view.qaOpen ? 'btn-primary' : 'btn-ghost'} aria-pressed={view.qaOpen} onClick={() => act('qaToggle')}>
-          <MessageSquare className="h-4 w-4" /> Q&amp;A{openQs > 0 && <span className="num rounded-md bg-ink/10 px-1.5 text-[12px]">{openQs}</span>}
+          <MessageSquare className="h-4 w-4" /> Q&amp;A{openQs > 0 && <span className="num rounded-full bg-ink/10 px-2 text-[13px]">{openQs}</span>}
         </button>
       </div>
 
-      <button className="btn-ghost text-ink-3" onClick={onEnd}><Power className="h-4 w-4" /> End</button>
-      {showNext && <button className="btn-secondary" onClick={() => act('next')}>{nextLabel} <ArrowRight className="h-4 w-4" /></button>}
+      <button className="btn-ghost" onClick={onEnd}><Power className="h-4 w-4" /> End</button>
+      {showNext && <button className="btn-ghost" onClick={() => act('next')}>{nextLabel} <ArrowRight className="h-4 w-4" /></button>}
       <button className="btn-primary px-5" onClick={() => act(primary.action)}>{primary.label} <ChevronRight className="h-4 w-4" /></button>
     </div>
   );

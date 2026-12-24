@@ -4,13 +4,16 @@ import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, ImagePlus, Link2, Play, Plu
 import { api } from '../lib/api';
 import { optionColor, letter } from '../lib/colors';
 import { SLIDE_ICONS } from '../lib/slideIcons';
-import { Field, Segmented, Switch, useDialog } from '../components/ui';
+import { Fact, Field, Segmented, Stepper, Switch, useDialog } from '../components/ui';
 import ThemePicker from '../components/ThemePicker';
 import SharePanel from '../components/SharePanel';
 import { Menu } from '../components/ui';
 import ImportDialog from '../components/ImportDialog';
 import { correctSet, displayOrder, isMulti,
+  DEFAULT_POINTS,
   MAX_IMAGE_CHARS,
+  POINT_CHOICES,
+  TIMER_CHOICES,
   SLIDE_LABELS,
   isChoice,
   isInteractive,
@@ -59,6 +62,7 @@ function changeType(s: Slide, type: SlideType): Slide {
     graded: type === 'rank' && s.graded ? true : undefined,
     corrects: type === 'quiz' && s.multi ? (s.corrects ?? []).filter((c) => c < options.length) : undefined,
     chart: base.chart ? (s.chart ?? base.chart) : undefined,
+    points: s.points,
     speedBonus: isQuiz(type) ? (s.speedBonus ?? true) : type === 'mcq' || type === 'rank' ? s.speedBonus : undefined,
   };
 }
@@ -107,6 +111,7 @@ export default function Editor() {
   const [deck, setDeck] = useState<Presentation | null>(null);
   const [sel, setSel] = useState(0);
   const [status, setStatus] = useState<'saved' | 'saving' | 'dirty' | 'error'>('saved');
+  const [touched, setTouched] = useState(false); // the first edit; before it, "Saved" sits still
   const [adding, setAdding] = useState(false);
   const [starting, setStarting] = useState(false);
   const saveTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -153,6 +158,7 @@ export default function Editor() {
       return next;
     });
     setStatus('dirty');
+    setTouched(true);
     clearTimeout(saveTimer.current);
     saveTimer.current = setTimeout(save, 700);
   };
@@ -226,30 +232,37 @@ export default function Editor() {
 
   return (
     <div className="flex h-full flex-col bg-canvas">
-      <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 bg-surface/70 px-3 backdrop-blur-xl">
-        <Link to="/" className="btn-ghost btn-icon" aria-label="Back to dashboard"><ArrowLeft className="h-4 w-4" /></Link>
+      <header className="relative z-20 flex h-20 shrink-0 items-center gap-2 px-4">
+        <Link to="/" className="btn-secondary btn-icon" aria-label="Back to dashboard"><ArrowLeft className="h-4 w-4" /></Link>
         <input
           aria-label="Presentation title"
-          className="h-9 min-w-0 flex-1 rounded-lg bg-transparent px-2 text-[15px] font-semibold tracking-[-0.01em] transition-colors hover:bg-surface-2 focus:bg-surface-2 focus:outline-none"
+          className="h-12 min-w-0 flex-1 rounded-full bg-transparent px-4 text-[20px] font-semibold tracking-[-0.02em] transition-colors hover:bg-ink/[0.05] focus:bg-surface focus:outline-none"
           value={deck.title}
           onChange={(e) => update((p) => ({ ...p, title: e.target.value }))}
         />
-        <span className={`hidden items-center gap-1.5 text-[12px] sm:flex ${status === 'error' ? 'text-bad' : 'text-ink-3'}`} aria-live="polite">
-          <span className={`h-1.5 w-1.5 rounded-full ${status === 'saved' ? 'bg-good' : status === 'error' ? 'bg-bad' : 'bg-ink-3'}`} />
-          {status === 'saved' ? 'Saved' : status === 'error' ? 'Not saved' : 'Saving…'}
-        </span>
+        {/* Saves by itself; the button shows where it is, and can be pressed to save now or retry. */}
+        <button
+          key={status === 'saved' ? 'saved' : 'pending'}
+          type="button"
+          onClick={() => { clearTimeout(saveTimer.current); save(); }}
+          aria-live="polite"
+          className={`hidden min-w-[7rem] sm:inline-flex ${status === 'saved' ? `btn-done ${touched ? 'animate-done' : ''}` : status === 'error' ? 'btn bg-bad-soft text-bad' : 'btn-secondary'}`}
+        >
+          {status === 'saved' && <Check className="h-4 w-4" strokeWidth={2.75} />}
+          <span>{status === 'saved' ? 'Saved' : status === 'error' ? 'Retry save' : 'Saving…'}</span>
+        </button>
         <ThemePicker value={deck.theme} onChange={(theme) => update((p) => ({ ...p, theme }))} />
-        <Menu button={<button className="btn-ghost" aria-haspopup="dialog"><Share2 className="h-4 w-4" /> <span className="hidden sm:inline">Share</span></button>}>
+        <Menu button={<button className="btn-secondary" aria-haspopup="dialog"><Share2 className="h-4 w-4" /> <span className="hidden sm:inline">Share</span></button>}>
           <div onClick={(e) => e.stopPropagation()}><SharePanel presentationId={deck.id} /></div>
         </Menu>
-        <button className="btn-primary ml-1" onClick={present} disabled={starting || slides.length === 0}>
+        <button className="btn-primary" onClick={present} disabled={starting || slides.length === 0}>
           <Play className="h-3.5 w-3.5 fill-current" /> Present
         </button>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 px-4 pb-4 md:flex-row">
         {/* Filmstrip */}
-        <aside className="flex shrink-0 gap-3 overflow-x-auto border-t border-line bg-surface p-3 md:w-[232px] md:flex-col md:overflow-y-auto md:border-t-0 md:border-r">
+        <aside className="flex shrink-0 gap-3 overflow-x-auto rounded-3xl bg-surface p-3 md:w-[232px] md:flex-col md:overflow-y-auto">
           {slides.map((s, i) => (
             <button
               key={s.id}
@@ -257,23 +270,23 @@ export default function Editor() {
               aria-current={i === selIdx ? 'true' : undefined}
               className="group flex w-44 shrink-0 items-start gap-2 text-left md:w-full"
             >
-              <span className={`num mt-1 w-4 text-right text-[11px] ${i === selIdx ? 'font-semibold text-ink' : 'text-ink-3'}`}>{i + 1}</span>
+              <span className={`num mt-1 w-4 text-right text-[12px] ${i === selIdx ? 'font-semibold text-ink' : 'text-ink-3'}`}>{i + 1}</span>
               <span
-                className={`relative block aspect-[16/10] flex-1 overflow-hidden rounded-lg bg-canvas transition-shadow duration-200 ${
-                  i === selIdx ? 'shadow-[0_0_0_2px_var(--cp-accent)]' : 'shadow-card group-hover:shadow-float'
+                className={`relative block aspect-[16/10] flex-1 overflow-hidden rounded-2xl bg-surface-2 transition-shadow duration-200 ${
+                  i === selIdx ? 'shadow-[0_0_0_2.5px_var(--cp-ink)]' : 'group-hover:shadow-[0_0_0_2.5px_var(--cp-surface-3)]'
                 }`}
               >
                 <SlideMini slide={s} />
-                {allProblems[i].length > 0 && <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-warn" title={allProblems[i].join(', ')} />}
+                {allProblems[i].length > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-bad" title={allProblems[i].join(', ')} />}
               </span>
             </button>
           ))}
           <div className="relative shrink-0 md:mt-1 md:pl-6" ref={addRef}>
-            <button className="btn-secondary h-full w-36 md:w-full" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
+            <button className="btn-ghost h-full w-36 md:h-12 md:w-full" onClick={() => setAdding((a) => !a)} aria-expanded={adding}>
               <Plus className="h-4 w-4" /> Add slide
             </button>
             {adding && (
-              <div className="animate-pop absolute left-0 z-20 mt-2 w-[22rem] rounded-2xl bg-surface p-2 shadow-pop md:left-6 md:top-full" role="menu">
+              <div className="animate-pop absolute left-0 z-20 mt-2 w-[23rem] rounded-3xl bg-surface p-2 shadow-pop md:left-6 md:top-full" role="menu">
                 {GROUPS.map((g) => (
                   <div key={g.name}>
                     <p className="eyebrow px-2.5 pt-2.5 pb-1.5">{g.name}</p>
@@ -281,11 +294,11 @@ export default function Editor() {
                       {g.types.map((t) => {
                         const I = SLIDE_ICONS[t];
                         return (
-                          <button key={t} role="menuitem" onClick={() => addSlide(t)} className="flex items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-surface-2">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-ink"><I className="h-4 w-4" /></span>
+                          <button key={t} role="menuitem" onClick={() => addSlide(t)} className="flex items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors hover:bg-surface-2">
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-ink"><I className="h-4 w-4" /></span>
                             <span className="min-w-0">
-                              <span className="block truncate text-[14px] font-medium">{SLIDE_LABELS[t]}</span>
-                              <span className="block truncate text-[12px] text-ink-2">{TYPE_HINT[t]}</span>
+                              <span className="block truncate text-[15px] font-semibold">{SLIDE_LABELS[t]}</span>
+                              <span className="block truncate text-[13px] text-ink-2">{TYPE_HINT[t]}</span>
                             </span>
                           </button>
                         );
@@ -293,11 +306,11 @@ export default function Editor() {
                     </div>
                   </div>
                 ))}
-                <button role="menuitem" onClick={() => { setAdding(false); setImporting(true); }} className="mt-1 flex w-full items-center gap-3 rounded-xl border-t border-line px-2.5 py-2.5 text-left transition-colors hover:bg-surface-2">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent"><WandSparkles className="h-4 w-4" /></span>
+                <button role="menuitem" onClick={() => { setAdding(false); setImporting(true); }} className="mt-1 flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition-colors hover:bg-surface-2">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-on-accent"><WandSparkles className="h-4 w-4" /></span>
                   <span className="min-w-0">
-                    <span className="block text-[14px] font-medium">Paste a quiz</span>
-                    <span className="block text-[12px] text-ink-2">Questions, options and answers become slides</span>
+                    <span className="block text-[15px] font-semibold">Paste a quiz</span>
+                    <span className="block text-[13px] text-ink-2">Questions, options and answers become slides</span>
                   </span>
                 </button>
               </div>
@@ -306,26 +319,27 @@ export default function Editor() {
         </aside>
 
         {/* Canvas */}
-        <main className="min-h-0 flex-1 overflow-y-auto px-6 py-8 lg:px-12">
+        <main className="min-h-0 flex-1 overflow-y-auto px-2 lg:px-6">
           {slide ? (
             <div className="mx-auto max-w-[900px]">
               <div
                 key={`${slide.id}-${deck.theme}`}
                 data-slide-theme={deck.theme}
-                className="theme-bg animate-pop flex aspect-video flex-col justify-center overflow-hidden rounded-[22px] bg-canvas p-8 text-ink shadow-float sm:p-12"
+                className="theme-bg animate-pop flex aspect-video flex-col justify-center overflow-hidden rounded-[28px] bg-surface p-8 text-ink sm:p-12 [&:not([data-slide-theme=paper])]:bg-canvas"
               >
                 <SlidePreview slide={slide} />
               </div>
-              <div className="mt-4 flex items-center justify-between gap-3">
-                <span className="t-footnote num">
-                  Slide {selIdx + 1} of {slides.length}
-                  {isInteractive(slide.type) && ` · ${slide.timer ? `${slide.timer} s` : 'no timer'}`}
-                </span>
-                <div className="inline-flex gap-0.5 rounded-xl bg-surface p-1 shadow-card">
-                  <button className="btn-ghost btn-sm btn-icon w-8" onClick={() => move(-1)} disabled={selIdx === 0} aria-label="Move slide up"><ArrowUp className="h-4 w-4" /></button>
-                  <button className="btn-ghost btn-sm btn-icon w-8" onClick={() => move(1)} disabled={selIdx === slides.length - 1} aria-label="Move slide down"><ArrowDown className="h-4 w-4" /></button>
-                  <button className="btn-ghost btn-sm" onClick={duplicate}><Copy className="h-4 w-4" /> Duplicate</button>
-                  <button className="btn-ghost btn-sm text-ink-2 hover:text-bad" onClick={remove}><Trash2 className="h-4 w-4" /> Delete</button>
+              <div className="mt-5 flex items-center justify-between gap-3 px-1">
+                <div className="flex gap-8">
+                  <Fact label="Slide">{selIdx + 1} of {slides.length}</Fact>
+                  {isInteractive(slide.type) && <Fact label="Time">{slide.timer ? `${slide.timer} s` : 'No limit'}</Fact>}
+                  {isScored(slide) && <Fact label="Points">{(slide.points ?? DEFAULT_POINTS).toLocaleString()}</Fact>}
+                </div>
+                <div className="flex gap-2">
+                  <button className="icon-btn" onClick={() => move(-1)} disabled={selIdx === 0} aria-label="Move slide up" title="Move up"><ArrowUp className="h-4 w-4" /></button>
+                  <button className="icon-btn" onClick={() => move(1)} disabled={selIdx === slides.length - 1} aria-label="Move slide down" title="Move down"><ArrowDown className="h-4 w-4" /></button>
+                  <button className="icon-btn" onClick={duplicate} aria-label="Duplicate slide" title="Duplicate"><Copy className="h-4 w-4" /></button>
+                  <button className="icon-btn hover:bg-bad-soft hover:text-bad" onClick={remove} aria-label="Delete slide" title="Delete"><Trash2 className="h-4 w-4" /></button>
                 </div>
               </div>
             </div>
@@ -359,13 +373,22 @@ export default function Editor() {
 function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Slide>) => void }) {
   const issues = problems(slide);
   return (
-    <aside className="shrink-0 overflow-y-auto border-t border-line bg-surface md:w-[320px] md:border-t-0 md:border-l">
+    <aside className="flex shrink-0 flex-col gap-4 rounded-3xl md:w-[348px] md:overflow-y-auto">
       <Section>
-        <Field label="Slide type" htmlFor="type">
-          <select id="type" className="input" value={slide.type} onChange={(e) => setSlide(changeType(slide, e.target.value as SlideType))}>
-            {TYPE_ORDER.map((t) => <option key={t} value={t}>{SLIDE_LABELS[t]}</option>)}
-          </select>
-        </Field>
+        <div>
+          <span className="label" id="type-label">Slide type</span>
+          <div role="radiogroup" aria-labelledby="type-label" className="flex flex-wrap gap-1.5">
+            {TYPE_ORDER.map((t) => {
+              const I = SLIDE_ICONS[t];
+              const on = slide.type === t;
+              return (
+                <button key={t} type="button" role="radio" aria-checked={on} title={TYPE_HINT[t]} className="pick px-3" onClick={() => !on && setSlide(changeType(slide, t))}>
+                  <I className="h-3.5 w-3.5" />{SLIDE_LABELS[t]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </Section>
 
       <Section>
@@ -392,17 +415,17 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
             items={slide.options} min={2} max={8} placeholder={(i) => `Option ${i + 1}`}
             marker={(i) =>
               isMulti(slide) ? (
-                <input type="checkbox" aria-label={`Option ${letter(i)} is correct`} className="h-4 w-4 accent-[var(--cp-good)]"
+                <input type="checkbox" aria-label={`Option ${letter(i)} is correct`} className="mark"
                   checked={(slide.corrects ?? []).includes(i)}
                   onChange={(e) => {
                     const corrects = (e.target.checked ? [...(slide.corrects ?? []), i] : (slide.corrects ?? []).filter((c) => c !== i)).sort((a, b) => a - b);
                     setSlide({ corrects, correct: corrects[0] ?? 0 });
                   }} />
               ) : isScored(slide) ? (
-                <input type="radio" name="correct" aria-label={`Option ${letter(i)} is correct`} className="h-4 w-4 accent-[var(--cp-good)]"
+                <input type="radio" name="correct" aria-label={`Option ${letter(i)} is correct`} className="mark"
                   checked={slide.correct === i} onChange={() => setSlide({ correct: i })} />
               ) : (
-                <span className="num grid h-6 w-6 shrink-0 place-items-center rounded-md text-[11px] font-semibold text-white" style={{ background: optionColor(i) }}>{letter(i)}</span>
+                <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[14px] font-semibold text-on-opt" style={{ background: optionColor(i) }}>{letter(i)}</span>
               )
             }
             onChange={(options, removed) => {
@@ -413,10 +436,10 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
             }}
           />
           {slide.type === 'quiz' && (
-            <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
+            <div className="flex items-start justify-between gap-4 rounded-2xl bg-surface-2 p-4">
               <div>
-                <p className="text-[14px] font-medium">Select all that apply</p>
-                <p className="mt-1 text-[12px] leading-snug text-ink-2">
+                <p className="text-[15px] font-semibold">Select all that apply</p>
+                <p className="mt-1 text-[13px] leading-snug text-ink-2">
                   {slide.multi ? 'Several options are correct. Students pick every one and must match the set exactly to score.' : 'One option is correct.'}
                 </p>
               </div>
@@ -425,10 +448,10 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
             </div>
           )}
           {slide.type === 'mcq' && (
-            <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
+            <div className="flex items-start justify-between gap-4 rounded-2xl bg-surface-2 p-4">
               <div>
-                <p className="text-[14px] font-medium">Grade this question</p>
-                <p className="mt-1 text-[12px] leading-snug text-ink-2">
+                <p className="text-[15px] font-semibold">Grade this question</p>
+                <p className="mt-1 text-[13px] leading-snug text-ink-2">
                   {isScored(slide) ? 'Has a correct answer and earns points, like a quiz.' : 'A poll: no right answer, no points.'}
                 </p>
               </div>
@@ -450,10 +473,10 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
       {slide.type === 'rank' && (
         <Section>
           <ListEditor label={slide.graded ? 'Items · in the correct order, first to last' : 'Items to rank'} items={slide.options} min={2} max={8} placeholder={(i) => `Item ${i + 1}`} onChange={(options) => setSlide({ options })} reorder />
-          <div className="flex items-start justify-between gap-4 rounded-xl bg-surface-2 p-3.5">
+          <div className="flex items-start justify-between gap-4 rounded-2xl bg-surface-2 p-4">
             <div>
-              <p className="text-[14px] font-medium">Grade this question</p>
-              <p className="mt-1 text-[12px] leading-snug text-ink-2">
+              <p className="text-[15px] font-semibold">Grade this question</p>
+              <p className="mt-1 text-[13px] leading-snug text-ink-2">
                 {slide.graded ? 'The order above is the answer: use the arrows to arrange it. Students see the items shuffled and score for the exact order.' : 'A poll: students rank by preference, no points.'}
               </p>
             </div>
@@ -519,21 +542,33 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
                 options={[{ value: 'bars', label: 'Bars' }, { value: 'dots', label: 'Dots' }]} />
             </Field>
           )}
-          <Field label="Timer" hint={slide.timer ? 'Voting closes automatically.' : 'You close voting yourself.'}>
-            <Segmented label="Timer" value={slide.timer} onChange={(timer) => setSlide({ timer })}
-              options={[{ value: 0, label: 'Off' }, { value: 10, label: '10 s' }, { value: 20, label: '20 s' }, { value: 30, label: '30 s' }, { value: 60, label: '60 s' }]} />
-          </Field>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[15px] font-semibold">Time</p>
+              <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{slide.timer ? 'Closes by itself' : 'You close voting'}</p>
+            </div>
+            <Stepper label="Timer" value={slide.timer} steps={TIMER_CHOICES} format={(v) => (v ? `${v} s` : 'Off')} onChange={(timer) => setSlide({ timer })} />
+          </div>
+          {isScored(slide) && (
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[15px] font-semibold">Points</p>
+                <p className="mt-0.5 text-[13px] leading-snug text-ink-2">For a right answer</p>
+              </div>
+              <Stepper label="Points" value={slide.points ?? DEFAULT_POINTS} steps={POINT_CHOICES} format={(v) => v.toLocaleString()} onChange={(points) => setSlide({ points: points === DEFAULT_POINTS ? undefined : points })} />
+            </div>
+          )}
           {isScored(slide) && (
             <Field
               label="Score allocation"
-              hint={slide.speedBonus !== false ? '1000 points for an instant correct answer, down to 500 at the end of the timer.' : 'Every correct answer gets 1000 points, however fast.'}
+              hint={slide.speedBonus !== false ? `${(slide.points ?? DEFAULT_POINTS).toLocaleString()} for an instant right answer, down to ${((slide.points ?? DEFAULT_POINTS) / 2).toLocaleString()} at the end.` : `Every right answer gets ${(slide.points ?? DEFAULT_POINTS).toLocaleString()}, however fast.`}
             >
               <Segmented
                 label="Score allocation"
                 value={slide.speedBonus !== false ? 'time' : 'fixed'}
                 onChange={(v) => setSlide({ speedBonus: v === 'time' })}
                 options={[
-                  { value: 'time', label: <span className="inline-flex items-center gap-1"><Zap className="h-3.5 w-3.5" /> Time-based</span> },
+                  { value: 'time', label: <span className="flex items-center justify-center gap-1"><Zap className="h-3.5 w-3.5" /> Time-based</span> },
                   { value: 'fixed', label: 'Fixed points' },
                 ]}
               />
@@ -544,7 +579,7 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
 
       {issues.length > 0 && (
         <Section>
-          <ul className="space-y-1 rounded-xl bg-warn-soft p-3.5 text-[13px] text-warn">
+          <ul className="space-y-1 rounded-2xl bg-bad-soft p-4 text-[14px] font-semibold text-bad">
             {issues.map((p) => <li key={p}>{p}</li>)}
           </ul>
         </Section>
@@ -555,7 +590,7 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <div className="space-y-4 border-b border-line p-5 last:border-b-0">
+    <div className="shrink-0 space-y-5 rounded-3xl bg-surface p-5">
       {title && <p className="eyebrow">{title}</p>}
       {children}
     </div>
@@ -590,18 +625,18 @@ function ListEditor({
             <input className="input" maxLength={120} placeholder={placeholder(i)} value={o}
               onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
             {reorder && (
-              <span className="flex shrink-0 flex-col">
-                <button className="btn-ghost btn-icon h-5 w-7 rounded-md text-ink-3" disabled={i === 0} aria-label={`Move line ${i + 1} up`} onClick={() => move(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></button>
-                <button className="btn-ghost btn-icon h-5 w-7 rounded-md text-ink-3" disabled={i === items.length - 1} aria-label={`Move line ${i + 1} down`} onClick={() => move(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></button>
+              <span className="flex shrink-0 flex-col gap-1">
+                <button className="grid h-[22px] w-8 place-items-center rounded-full bg-ink/[0.06] transition-colors hover:bg-ink/[0.12] disabled:opacity-30" disabled={i === 0} aria-label={`Move line ${i + 1} up`} onClick={() => move(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></button>
+                <button className="grid h-[22px] w-8 place-items-center rounded-full bg-ink/[0.06] transition-colors hover:bg-ink/[0.12] disabled:opacity-30" disabled={i === items.length - 1} aria-label={`Move line ${i + 1} down`} onClick={() => move(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></button>
               </span>
             )}
-            <button className="btn-ghost btn-sm btn-icon w-8 text-ink-3" disabled={items.length <= min} aria-label={`Remove line ${i + 1}`}
+            <button className="icon-btn icon-btn-sm" disabled={items.length <= min} aria-label={`Remove line ${i + 1}`}
               onClick={() => onChange(items.filter((_, j) => j !== i), i)}><X className="h-4 w-4" /></button>
           </div>
         ))}
       </div>
       {items.length < max && (
-        <button className="btn-ghost btn-sm mt-2 -ml-2" onClick={() => onChange([...items, ''])}><Plus className="h-4 w-4" /> Add</button>
+        <button className="btn-ghost btn-sm mt-3" onClick={() => onChange([...items, ''])}><Plus className="h-4 w-4" /> Add</button>
       )}
     </div>
   );
@@ -626,19 +661,19 @@ function ImagePicker({ url, onChange }: { url: string; onChange: (url: string) =
   return (
     <div className="space-y-3">
       <span className="label">Image</span>
-      <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-line-strong bg-surface-2 text-[13px] text-ink-2 transition-colors hover:bg-surface-3">
+      <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl bg-surface-2 text-[14px] font-semibold text-ink-2 transition-colors hover:bg-surface-3">
         <ImagePlus className="h-5 w-5" />
         {busy ? 'Processing…' : url ? 'Replace image' : 'Upload an image'}
         <input type="file" accept="image/*" className="sr-only" onChange={(e) => pick(e.target.files?.[0])} />
       </label>
       <div className="flex gap-2">
         <div className="relative flex-1">
-          <Link2 className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-ink-3" />
-          <input className="input pl-9" placeholder="or paste an https:// link" value={link} onChange={(e) => setLink(e.target.value)} />
+          <Link2 className="pointer-events-none absolute top-4 left-4 h-4 w-4 text-ink-3" />
+          <input className="input pl-10" placeholder="or paste an https:// link" value={link} onChange={(e) => setLink(e.target.value)} />
         </div>
-        <button className="btn-secondary" disabled={!/^https:\/\/\S+$/.test(link)} onClick={() => onChange(link)}>Use</button>
+        <button className="btn-ghost" disabled={!/^https:\/\/\S+$/.test(link)} onClick={() => onChange(link)}>Use</button>
       </div>
-      {url && <button className="btn-ghost btn-sm -ml-2 text-bad" onClick={() => { onChange(''); setLink(''); }}>Remove image</button>}
+      {url && <button className="btn-ghost btn-sm text-bad" onClick={() => { onChange(''); setLink(''); }}>Remove image</button>}
       {err && <p className="text-[13px] text-bad">{err}</p>}
     </div>
   );
@@ -668,13 +703,13 @@ function SlidePreview({ slide }: { slide: Slide }) {
       <p className="eyebrow mb-3 flex items-center gap-1.5"><Icon className="h-3 w-3" /> {isScored(slide) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
       <h2 className="t-hero mb-6 text-[clamp(1.25rem,2.8vw,2.25rem)] leading-[1.12] text-balance">{slide.question || <span className="text-ink-3">Your question</span>}</h2>
       {slide.type === 'type' || slide.type === 'draw' ? (
-        <div className="rounded-xl border border-dashed border-line-strong p-5 text-center text-ink-3">
+        <div className="rounded-2xl bg-ink/[0.05] p-6 text-center text-ink-2">
           {slide.type === 'draw' ? 'Students sketch their answer on their phone' : 'Students type their answer on their phone'}
         </div>
       ) : slide.type === 'scale' ? (
         <div className="space-y-3">
           {slide.options.map((o, i) => (
-            <div key={i} className="flex items-center justify-between gap-4 rounded-lg bg-surface px-4 py-2.5 shadow-card">
+            <div key={i} className="flex items-center justify-between gap-4 rounded-2xl bg-ink/[0.05] px-4 py-3">
               <span className="text-[15px] font-medium">{o || <span className="text-ink-3">Statement {i + 1}</span>}</span>
               <span className="num text-[13px] text-ink-3">1 – {slide.scaleMax ?? 5}</span>
             </div>
@@ -683,12 +718,12 @@ function SlidePreview({ slide }: { slide: Slide }) {
       ) : (
         <div className={`grid gap-2.5 ${slide.type === 'rank' ? '' : 'sm:grid-cols-2'}`}>
           {displayOrder(slide).map((i, pos) => (
-            <div key={i} className="flex items-center gap-3 rounded-xl bg-surface px-3.5 py-3 shadow-card">
-              <span className="num grid h-7 w-7 shrink-0 place-items-center rounded-md text-[13px] font-semibold text-white" style={{ background: optionColor(i) }}>
+            <div key={i} className="flex items-center gap-3 rounded-2xl bg-ink/[0.05] px-3.5 py-3">
+              <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[14px] font-semibold text-on-opt" style={{ background: optionColor(i) }}>
                 {slide.type === 'rank' ? (slide.graded ? '•' : pos + 1) : letter(i)}
               </span>
               <span className="truncate text-[15px] font-medium">{slide.options[i] || <span className="text-ink-3">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
-              {isScored(slide) && correctSet(slide).includes(i) && <Check className="ml-auto h-4 w-4 text-good" strokeWidth={2.5} />}
+              {isScored(slide) && correctSet(slide).includes(i) && <span className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full bg-good-fill text-on-good"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>}
             </div>
           ))}
           {slide.type === 'rank' && slide.graded && <p className="t-footnote text-ink-3">Shown shuffled on the screen and phones. The answer is the order in the list on the right.</p>}
@@ -704,14 +739,14 @@ function SlideMini({ slide }: { slide: Slide }) {
   const rows = slide.type === 'image' || slide.type === 'draw' ? 0 : slide.type === 'type' ? 1 : Math.min(slide.options.length, 4);
   return (
     <span className="flex h-full flex-col p-2.5">
-      <span className="flex items-center gap-1 text-[8px] font-semibold uppercase tracking-wider text-ink-3"><Icon className="h-2.5 w-2.5" />{SLIDE_LABELS[slide.type]}</span>
-      <span className="mt-1 line-clamp-2 text-[10.5px] leading-tight font-semibold tracking-tight text-ink">{slide.question || <span className="text-ink-3">Untitled</span>}</span>
+      <span className="flex items-center gap-1 text-[9px] font-semibold text-ink-2"><Icon className="h-2.5 w-2.5" />{SLIDE_LABELS[slide.type]}</span>
+      <span className="mt-1 line-clamp-2 text-[12px] leading-tight font-semibold tracking-[-0.02em] text-ink">{slide.question || <span className="text-ink-3">Untitled</span>}</span>
       <span className="mt-auto flex flex-col gap-[3px]">
         {(slide.type === 'image' || slide.type === 'draw') && <span className="h-6 w-full rounded-sm bg-surface-3" />}
         {Array.from({ length: rows }, (_, i) => (
           <span key={i} className="flex items-center gap-1">
-            {slide.type !== 'type' && slide.type !== 'scale' && <span className="h-1.5 w-1.5 rounded-sm" style={{ background: optionColor(i) }} />}
-            <span className="h-1.5 flex-1 rounded-sm bg-surface-3" style={{ width: `${70 - i * 12}%` }} />
+            {slide.type !== 'type' && slide.type !== 'scale' && <span className="h-1.5 w-1.5 rounded-full" style={{ background: optionColor(i) }} />}
+            <span className="h-1.5 flex-1 rounded-full bg-surface-3" style={{ width: `${70 - i * 12}%` }} />
           </span>
         ))}
       </span>

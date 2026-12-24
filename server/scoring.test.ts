@@ -34,6 +34,13 @@ test('ties share a rank', () => {
   assert.deepEqual(r.map((p) => [p.nickname, p.rank]), [['Bob', 1], ['Ann', 2], ['Cat', 2], ['Dan', 4]]);
 });
 
+test('a custom points value scales the whole range', () => {
+  assert.equal(scorePoints(true, 0, 20, true, 400), 400);
+  assert.equal(scorePoints(true, 20_000, 20, true, 400), 200);
+  assert.equal(scorePoints(true, 19_000, 20, false, 1500), 1500);
+  assert.equal(scorePoints(false, 0, 20, true, 1500), 0);
+});
+
 test('profanity filter catches disguised words but allows normal names', () => {
   assert.ok(isProfane('sh1t'));
   assert.ok(isProfane('F.u.c.k'));

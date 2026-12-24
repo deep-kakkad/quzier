@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Check, Download, Eraser, Trophy, Undo2, X, Zap } from 'lucide-react';
 import { toPng } from 'html-to-image';
 import { Avatar } from '../lib/avatars';
+import { Fact, TwoTone } from './ui';
 import { optionColor, letter } from '../lib/colors';
 import { seconds, useCountUp } from '../lib/hooks';
 import type { PlayerView, PublicSlide, RecapItem } from '../../shared/types';
@@ -14,11 +15,8 @@ export function LobbyGrid({ me, people }: { me: PlayerView['me']; people: NonNul
   const others = people.filter((p) => p !== mine);
   return (
     <div className="animate-fade-up flex flex-1 flex-col pt-4">
-      <p className="eyebrow">You’re in</p>
-      <h2 className="t-title mt-1">
-        <span className="num">{people.length}</span> {people.length === 1 ? 'person' : 'people'} here
-      </h2>
-      <p className="t-body mt-1 text-ink-2">Waiting for the teacher to start. Tap your avatar.</p>
+      <TwoTone className="text-[46px]" a="You’re in." b={<><span className="num">{people.length}</span> {people.length === 1 ? 'person' : 'people'} here so far</>} />
+      <p className="t-body mt-4 text-ink-2">Waiting for the teacher to start. Tap your avatar.</p>
       <div className="mt-6 flex flex-wrap gap-3">
         {mine && (
           <button
@@ -29,13 +27,13 @@ export function LobbyGrid({ me, people }: { me: PlayerView['me']; people: NonNul
             style={{ animation: bounce ? 'pop .45s var(--ease-spring) both' : undefined }}
           >
             <Avatar id={mine.avatar} size={60} className="ring-4 ring-accent" />
-            <span className="max-w-16 truncate text-[12px] font-medium">You</span>
+            <span className="max-w-16 truncate text-[13px] font-semibold">You</span>
           </button>
         )}
         {others.map((p, i) => (
           <div key={p.id} className="flex flex-col items-center gap-1.5" style={{ animation: `pop .4s ${Math.min(i, 20) * 40}ms var(--ease-out-quint) both` }}>
             <Avatar id={p.avatar} size={60} />
-            <span className="max-w-16 truncate text-[12px] text-ink-2">{p.nickname}</span>
+            <span className="max-w-16 truncate text-[13px] text-ink-2">{p.nickname}</span>
           </div>
         ))}
       </div>
@@ -71,9 +69,9 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
       <div className="mb-4 flex items-start justify-between gap-4">
         <div>
           <p className="eyebrow mb-1.5">{correct ? (fastest ? 'Fastest in the room' : 'Correct') : myAnswer === null ? 'Time’s up' : 'Not quite'}</p>
-          <h2 className="text-[22px] font-semibold leading-[1.2] tracking-[-0.015em] text-balance">{slide.question}</h2>
+          <h2 className="text-[27px] font-semibold leading-[1.12] tracking-[-0.03em] text-balance">{slide.question}</h2>
         </div>
-        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full text-white transition-transform duration-500 ${stage ? 'scale-100' : 'scale-0'} ${correct ? 'bg-good' : 'bg-bad'}`}>
+        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full transition-transform duration-500 ${stage ? 'scale-100' : 'scale-0'} ${correct ? 'bg-good-fill text-on-good' : 'bg-bad-soft text-bad'}`}>
           {correct ? <Check className="h-6 w-6" strokeWidth={2.5} /> : <X className="h-6 w-6" strokeWidth={2.5} />}
         </span>
       </div>
@@ -85,44 +83,41 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
           return (
             <div
               key={i}
-              className={`clay relative flex min-h-[64px] items-center gap-3.5 px-4 text-[17px] font-medium transition-all duration-500 ease-[var(--ease-out-quint)] ${
-                isCorrect ? '!bg-good-soft ring-2 ring-good' : isMine ? '!bg-bad-soft ring-2 ring-bad' : ''
+              className={`answer relative flex min-h-[72px] items-center gap-3.5 px-4 text-[19px] font-semibold tracking-[-0.01em] transition-all duration-500 ease-[var(--ease-out-quint)] ${
+                isCorrect ? '!bg-good-fill text-on-good' : isMine ? '!bg-bad-soft' : ''
               } ${faded ? 'scale-[0.97] opacity-40' : ''} ${stage >= 1 && isCorrect ? '-translate-y-0.5' : ''}`}
               style={{ transitionDelay: `${pos * 60}ms` }}
             >
-              <span className="num grid h-10 w-10 shrink-0 place-items-center rounded-xl text-[15px] font-semibold text-white" style={{ background: optionColor(i) }}>{letter(i)}</span>
+              <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[17px] font-semibold text-on-opt" style={{ background: optionColor(i), boxShadow: isCorrect ? 'inset 0 0 0 2px color-mix(in srgb, var(--cp-on-good) 45%, transparent)' : undefined }}>{letter(i)}</span>
               <span className="py-3">{slide.options[i]}</span>
-              {isCorrect && <Check className="ml-auto h-5 w-5 text-good" strokeWidth={2.5} />}
-              {isCorrect && slide.multi && !isMine && mine.length > 0 && <span className="text-[12px] font-medium text-ink-2">missed</span>}
-              {isMine && !isCorrect && <span className="ml-auto text-[12px] font-medium text-bad">your pick</span>}
+              {isCorrect && <Check className="ml-auto h-6 w-6" strokeWidth={2.75} />}
+              {isCorrect && slide.multi && !isMine && mine.length > 0 && <span className="text-[13px] font-semibold opacity-70">missed</span>}
+              {isMine && !isCorrect && <span className="ml-auto text-[13px] font-semibold text-bad">your pick</span>}
             </div>
           );
         })}
       </div>
       {explanation && (
-        <p className={`t-body mt-4 rounded-xl bg-surface p-4 text-ink-2 shadow-card transition-opacity duration-500 ${stage >= 1 ? 'opacity-100' : 'opacity-0'}`}>
+        <p className={`t-body mt-4 rounded-3xl bg-surface p-5 text-ink-2 shadow-card transition-opacity duration-500 ${stage >= 1 ? 'opacity-100' : 'opacity-0'}`}>
           <span className="font-medium text-ink">Why: </span>{explanation}
         </p>
       )}
       <div className={`mt-auto flex items-end justify-between pt-6 transition-opacity duration-500 ${stage >= 2 ? 'opacity-100' : 'opacity-0'}`}>
-        <div>
-          {correct ? (
-            <>
-              <p className="num text-[44px] font-semibold leading-none tracking-[-0.02em] text-good">+{shown}</p>
-              {ms != null && <p className="num mt-1 flex items-center gap-1 text-[12px] text-ink-2"><Zap className="h-3.5 w-3.5" />{seconds(ms)}</p>}
-            </>
-          ) : (
-            <p className="num text-[13px] text-ink-2">0 points this round</p>
-          )}
+        <p className="flex items-baseline gap-2">
+          <span className="figure text-[64px]">{correct ? `+${shown}` : '0'}</span>
+          <span className="text-[16px] text-ink-2">points</span>
+        </p>
+        <div className="flex gap-6 pb-2">
+          {correct && ms != null && <Fact label="Time" size="lg">{seconds(ms)}</Fact>}
+          {me.rank && <Fact label="Place" size="lg">#{me.rank}</Fact>}
         </div>
-        {me.rank && <p className="num chip h-9 bg-surface px-3.5 shadow-card">#{me.rank} · {me.score.toLocaleString()}</p>}
       </div>
     </div>
   );
 }
 
 // ---------- 14. Sketch pad ----------
-const INK = ['#1d1d1f', '#2563eb'];
+const INK = ['#111111', '#2563eb'];
 export function SketchInput({ onSubmit }: { onSubmit: (dataUrl: string) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<{ color: string; pts: [number, number][] }[]>([]);
@@ -207,7 +202,7 @@ export function SketchInput({ onSubmit }: { onSubmit: (dataUrl: string) => void 
         ref={ref}
         width={W}
         height={H}
-        className="w-full touch-none rounded-2xl bg-white shadow-card"
+        className="w-full touch-none rounded-3xl bg-white shadow-card"
         style={{ aspectRatio: '4 / 3' }}
         onPointerDown={down}
         onPointerMove={move}
@@ -220,8 +215,8 @@ export function SketchInput({ onSubmit }: { onSubmit: (dataUrl: string) => void 
           <button key={c} onClick={() => setColor(c)} aria-label={c === INK[0] ? 'Black pen' : 'Blue pen'} aria-pressed={color === c}
             className={`h-9 w-9 rounded-full ring-offset-2 ring-offset-canvas transition ${color === c ? 'ring-2 ring-ink' : ''}`} style={{ background: c }} />
         ))}
-        <button className="btn-ghost btn-sm ml-auto" onClick={undo} disabled={!strokes.current.length}><Undo2 className="h-4 w-4" /> Undo</button>
-        <button className="btn-ghost btn-sm" onClick={clear} disabled={!strokes.current.length}><Eraser className="h-4 w-4" /> Clear</button>
+        <button className="btn-ghost h-11 px-4 ml-auto" onClick={undo} disabled={!strokes.current.length}><Undo2 className="h-4 w-4" /> Undo</button>
+        <button className="btn-ghost h-11 px-4" onClick={clear} disabled={!strokes.current.length}><Eraser className="h-4 w-4" /> Clear</button>
       </div>
       <button className="btn-primary btn-lg w-full" disabled={!strokes.current.length} onClick={submit}>Send sketch</button>
     </div>
@@ -232,6 +227,7 @@ export function SketchInput({ onSubmit }: { onSubmit: (dataUrl: string) => void 
 export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; recap: RecapItem[]; podium: PlayerView['podium']; title: string }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const top = podium?.find((p) => p.nickname === me.nickname);
   const answered = recap.filter((r) => r.correct !== null);
   const right = answered.filter((r) => r.correct).length;
@@ -255,6 +251,8 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
       a.href = png;
       a.download = `deepmeter-${me.nickname.replace(/\s+/g, '-').toLowerCase()}.png`;
       a.click();
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
     } finally {
       setSaving(false);
     }
@@ -262,19 +260,19 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
 
   return (
     <div className="animate-fade-up flex flex-1 flex-col gap-4 pt-2">
-      <div ref={cardRef} className="rounded-3xl bg-surface p-5 shadow-float">
+      <div ref={cardRef} className="rounded-3xl bg-surface p-6">
         <p className="eyebrow truncate">{title}</p>
         <div className="mt-4 flex items-center gap-4">
-          <Avatar id={me.avatar} size={64} className={top ? 'ring-4 ring-warn' : ''} />
+          <Avatar id={me.avatar} size={64} className={top ? 'ring-4 ring-accent' : ''} />
           <div className="min-w-0">
-            <p className="truncate text-[22px] font-semibold leading-tight tracking-[-0.015em]">{me.nickname}</p>
+            <p className="truncate text-[28px] font-semibold leading-tight tracking-[-0.03em]">{me.nickname}</p>
             {me.rank ? (
               <p className="num t-footnote mt-0.5">#{me.rank} · {me.score.toLocaleString()} points</p>
             ) : (
               <p className="t-footnote mt-0.5">Thanks for taking part</p>
             )}
           </div>
-          {top && <Trophy className="ml-auto h-7 w-7 shrink-0 text-warn" />}
+          {top && <Trophy className="ml-auto h-7 w-7 shrink-0" />}
         </div>
         {recap.length > 0 && (
           <div className="mt-5 grid grid-cols-2 gap-3">
@@ -282,7 +280,7 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
             <Stat label="best time" value={quickest ? seconds(quickest.ms!) : '–'} />
           </div>
         )}
-        {best && <p className="mt-4 flex items-center gap-2 rounded-xl bg-warn-soft px-3 py-2 text-[13px] font-medium text-warn"><Zap className="h-4 w-4" />{best}</p>}
+        {best && <p className="mt-4 flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-semibold text-on-accent"><Zap className="h-4 w-4" />{best}</p>}
       </div>
 
       {missed.length > 0 && (
@@ -290,8 +288,8 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
           <p className="eyebrow mb-2">To look at again</p>
           <ul className="space-y-2">
             {missed.map((r, i) => (
-              <li key={i} className="rounded-2xl bg-surface p-4 shadow-card">
-                <p className="text-[15px] font-medium leading-snug">{r.question}</p>
+              <li key={i} className="rounded-3xl bg-surface p-5">
+                <p className="text-[18px] font-semibold leading-snug tracking-[-0.01em]">{r.question}</p>
                 <p className="t-footnote mt-1.5">
                   {r.myAnswer ? <>You said <span className="text-bad">{r.myAnswer}</span> · </> : 'No answer · '}
                   Answer <span className="font-medium text-good">{r.correctAnswer}</span>
@@ -302,8 +300,8 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
           </ul>
         </div>
       )}
-      <button className="btn-secondary btn-lg mt-2 w-full" onClick={save} disabled={saving}>
-        <Download className="h-4 w-4" /> {saving ? 'Saving…' : 'Save my card'}
+      <button className={`btn-lg mt-2 w-full ${saved ? 'btn-done btn-lg animate-done' : 'btn-primary btn-lg'}`} onClick={save} disabled={saving}>
+        {saved ? <><Check className="h-5 w-5" strokeWidth={2.75} /> Saved</> : <><Download className="h-4 w-4" /> {saving ? 'Saving…' : 'Save my card'}</>}
       </button>
     </div>
   );
@@ -311,9 +309,9 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-surface-2 px-3.5 py-3">
-      <p className="num text-[24px] font-semibold leading-none tracking-[-0.02em]">{value}</p>
-      <p className="t-footnote mt-1">{label}</p>
-    </div>
+    <p className="flex flex-wrap items-baseline gap-x-1.5 rounded-2xl bg-surface-2 px-4 py-3.5">
+      <span className="figure text-[38px]">{value}</span>
+      <span className="text-[14px] text-ink-2">{label}</span>
+    </p>
   );
 }

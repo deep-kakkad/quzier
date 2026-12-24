@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ArrowRight } from 'lucide-react';
 import { api } from '../lib/api';
 import Logo from '../components/Logo';
+import { TwoTone } from '../components/ui';
 
 export default function Login() {
   const [password, setPassword] = useState('');
@@ -26,14 +27,14 @@ export default function Login() {
   }
 
   return (
-    <div className="grid min-h-full place-items-center px-4">
-      <div className="animate-fade-up w-full max-w-[360px]">
+    <div className="night grid min-h-full place-items-center bg-canvas px-5 text-ink">
+      <div className="animate-fade-up w-full max-w-[400px]">
         <Logo className="text-[17px]" />
-        <h1 className="t-title mt-10">Welcome back</h1>
-        <p className="t-body mt-1.5 text-ink-2">Sign in to open your presentations.</p>
+        <TwoTone className="mt-12 text-[52px]" a="Welcome back." b="Your class is waiting." />
+        <p className="t-body mt-4 text-ink-2">Sign in to open your presentations.</p>
         <form onSubmit={submit} className="mt-8 space-y-3">
           <input
-            id="pw" type="password" className="input h-12 text-[16px]" autoFocus autoComplete="current-password" aria-label="Password" placeholder="Password"
+            id="pw" type="password" className="input h-14 rounded-full px-6 text-[17px]" autoFocus autoComplete="current-password" aria-label="Password" placeholder="Password"
             value={password} onChange={(e) => setPassword(e.target.value)}
           />
           {error && <p className="text-[13px] text-bad">{error}</p>}

@@ -16,7 +16,7 @@ export const THEMES: ThemeMeta[] = [
     name: 'Paper',
     blurb: 'Clean, bright, no distractions',
     dark: false,
-    preview: { bg: '#f5f5f7', surface: '#ffffff', ink: '#1d1d1f', accent: '#2563eb', options: ['#3a6ff7', '#e8833a', '#1f9e89', '#d9486d'] },
+    preview: { bg: '#eeefec', surface: '#ffffff', ink: '#111111', accent: '#c8f04b', options: ['#b9a8ff', '#ff9e85', '#ffcf5a', '#8fcdf5'] },
   },
   {
     id: 'editorial',

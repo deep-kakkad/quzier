@@ -40,19 +40,19 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
             <div key={i} style={{ animation: `fade-up .5s ${i * 60}ms var(--ease-out-quint) both` }}>
               <div className={`mb-2.5 flex items-end justify-between gap-4 ${xl ? 'text-[26px] lg:text-[30px]' : 'text-[15px]'}`}>
                 <span className="font-medium">{statement}</span>
-                <span className="num shrink-0 font-semibold">
-                  {avg ?? '–'}<span className={`font-normal text-ink-3 ${xl ? 'text-xl' : 'text-[13px]'}`}> / {result.max}</span>
+                <span className={`figure shrink-0 ${xl ? 'text-[44px]' : 'text-[24px]'}`}>
+                  {avg ?? '–'}<span className={`ml-2 font-medium tracking-normal text-ink-2 ${xl ? 'text-xl' : 'text-[14px]'}`}>out of {result.max}</span>
                 </span>
               </div>
-              <div className={`relative rounded-md bg-surface-2 ${xl ? 'h-4' : 'h-2'}`}>
+              <div className={`relative rounded-full bg-ink/[0.07] ${xl ? 'h-4' : 'h-2.5'}`}>
                 {avg != null && (
-                  <div className="absolute inset-y-0 left-0 rounded-md bg-ink transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${((avg - 1) / (result.max - 1)) * 100}%` }} />
+                  <div className="absolute inset-y-0 left-0 rounded-full bg-ink transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${((avg - 1) / (result.max - 1)) * 100}%` }} />
                 )}
               </div>
               <div className={`mt-2 grid gap-1 ${xl ? 'h-9' : 'h-6'}`} style={{ gridTemplateColumns: `repeat(${result.max}, minmax(0, 1fr))` }} aria-label="Votes per rating">
                 {dist.map((n, k) => (
-                  <div key={k} className={`num flex items-center justify-center rounded-md ${xl ? 'text-[14px]' : 'text-[11px]'} ${n ? 'text-ink' : 'text-ink-3'}`}
-                    style={{ background: n ? `color-mix(in srgb, var(--cp-ink) ${8 + Math.round((n / peak) * 22)}%, transparent)` : 'var(--cp-surface-2)' }} title={`${n} rated ${k + 1}`}>
+                  <div key={k} className={`num flex items-center justify-center rounded-full ${xl ? 'text-[14px]' : 'text-[11px]'} ${n ? 'text-ink' : 'text-ink-3'}`}
+                    style={{ background: n ? `color-mix(in srgb, var(--cp-ink) ${8 + Math.round((n / peak) * 22)}%, transparent)` : 'color-mix(in srgb, var(--cp-ink) 4%, transparent)' }} title={`${n} rated ${k + 1}`}>
                     {n || ''}
                   </div>
                 ))}
@@ -73,7 +73,7 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
     return (
       <ol className={xl ? 'space-y-3' : 'space-y-2'}>
         {slide.graded && (
-          <li className={`flex items-center gap-3 rounded-xl bg-good-soft px-5 text-good ${xl ? 'h-14 text-[22px]' : 'h-9 text-[13px]'}`}>
+          <li className={`flex items-center gap-3 rounded-full bg-good-fill px-5 text-on-good ${xl ? 'h-14 text-[22px]' : 'h-9 text-[13px]'}`}>
             <Check className={xl ? 'h-6 w-6' : 'h-4 w-4'} strokeWidth={2.5} />
             <span className="truncate font-medium">{slide.options.join(' → ')}</span>
           </li>
@@ -84,8 +84,8 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
           return (
             <li key={item} className="flex items-center gap-4" style={{ animation: `slideIn .4s ${pos * 70}ms var(--ease-out-quint) both` }}>
               <span className={`num w-8 text-right font-semibold text-ink-3 ${xl ? 'text-[30px]' : 'text-[14px]'}`}>{pos + 1}</span>
-              <div className={`relative flex-1 overflow-hidden rounded-xl bg-surface shadow-card ${xl ? 'h-16' : 'h-10'}`}>
-                <div className="absolute inset-y-0 left-0 transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${strength * 100}%`, background: optionTint(item) }} />
+              <div className={`relative flex-1 overflow-hidden rounded-full ${xl ? 'h-16 bg-surface shadow-card' : 'h-11 bg-surface-2'}`}>
+                <div className="absolute inset-y-0 left-0 transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${strength * 100}%`, background: optionTint(item, 55) }} />
                 <div className={`relative flex h-full items-center justify-between px-5 font-medium ${xl ? 'text-[26px]' : 'text-[14px]'}`}>
                   <span>{slide.options[item]}</span>
                   <span className={`num font-normal text-ink-2 ${xl ? 'text-lg' : 'text-[12px]'}`}>avg. rank {avg ?? '–'}</span>
@@ -104,7 +104,7 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
     <div>
       <div className={`mb-6 flex flex-wrap items-baseline gap-x-8 gap-y-1 ${xl ? 'text-[24px]' : 'text-[14px]'}`}>
         <span className="text-ink-2">
-          Answer <span className="font-semibold text-good">{(slide.accepted ?? []).filter(Boolean).join(' / ')}</span>
+          Answer <span className="ml-1 inline-flex rounded-full bg-good-fill px-3 py-0.5 font-semibold text-on-good">{(slide.accepted ?? []).filter(Boolean).join(' / ')}</span>
         </span>
         <span className="text-ink-2">
           <span className="num font-semibold text-ink">{pct}%</span> correct · <span className="num">{result.correctCount} of {result.total}</span>
@@ -115,12 +115,12 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
           <span
             key={g.key}
             style={{ animation: `pop .3s ${i * 40}ms var(--ease-out-quint) both` }}
-            className={`inline-flex items-center gap-2.5 rounded-xl font-medium ${xl ? 'px-4 py-2 text-[22px]' : 'px-3 py-1.5 text-[14px]'} ${
-              g.hidden ? 'bg-surface-2 text-ink-3' : g.correct ? 'bg-good-soft text-good' : 'bg-surface text-ink shadow-card'
+            className={`inline-flex items-center gap-2.5 rounded-full font-semibold ${xl ? 'px-4 py-2 text-[22px]' : 'px-3 py-1.5 text-[14px]'} ${
+              g.hidden ? 'bg-surface-2 text-ink-3' : g.correct ? 'bg-good-fill text-on-good' : `${xl ? 'bg-surface shadow-card' : 'bg-surface-2'} text-ink`
             }`}
           >
             {g.hidden ? <span className="italic">hidden</span> : g.text}
-            {g.count > 1 && <span className="num rounded-md bg-black/6 px-1.5 text-[0.8em] dark:bg-white/10">{g.count}</span>}
+            {g.count > 1 && <span className="num rounded-full bg-black/10 px-1.5 text-[0.8em] dark:bg-white/10">{g.count}</span>}
             {onToggleText && !g.correct && (
               <button
                 onClick={() => onToggleText(g.key, !g.hidden)}
@@ -148,7 +148,7 @@ function SketchMosaic({ items, xl, url }: { items: { id: string; nickname: strin
     <>
       <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
         {items.map((it, i) => (
-          <button key={it.id} onClick={() => setOpen(it)} className="group overflow-hidden rounded-xl bg-white text-left shadow-card transition-transform hover:scale-[1.02]" style={{ animation: `pop .35s ${i * 40}ms var(--ease-out-quint) both` }}>
+          <button key={it.id} onClick={() => setOpen(it)} className="group overflow-hidden rounded-3xl bg-white text-left shadow-card transition-transform hover:scale-[1.02]" style={{ animation: `pop .35s ${i * 40}ms var(--ease-out-quint) both` }}>
             <img src={url(it.id)} alt={`Sketch by ${it.nickname}`} className="aspect-[4/3] w-full object-contain" loading="lazy" />
             <span className={`flex items-center gap-1.5 px-2.5 py-1.5 text-ink ${xl ? 'text-[14px]' : 'text-[12px]'}`}><Avatar id={it.avatar} size={xl ? 20 : 16} />{it.nickname}</span>
           </button>
@@ -156,7 +156,7 @@ function SketchMosaic({ items, xl, url }: { items: { id: string; nickname: strin
       </div>
       {open && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-6 backdrop-blur-sm" onClick={() => setOpen(null)}>
-          <div className="animate-pop max-h-full max-w-4xl overflow-hidden rounded-2xl bg-white shadow-pop" onClick={(e) => e.stopPropagation()}>
+          <div className="animate-pop max-h-full max-w-4xl overflow-hidden rounded-3xl bg-white shadow-pop" onClick={(e) => e.stopPropagation()}>
             <img src={url(open.id)} alt={`Sketch by ${open.nickname}`} className="max-h-[78vh] w-auto" />
             <div className="flex items-center justify-between px-4 py-3 text-ink">
               <span className="flex items-center gap-2 text-[17px] font-medium"><Avatar id={open.avatar} size={24} />{open.nickname}</span>

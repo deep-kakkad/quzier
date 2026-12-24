@@ -549,7 +549,7 @@ export class LiveManager {
     if (map.has(p.id)) return 'You already answered.';
     const ms = Date.now() - s.slideStartedAt;
     const correct = isCorrect(slide, value);
-    const a: Answer = { value, correct, ms, points: scorePoints(correct, ms, slide.timer, slide.speedBonus !== false) };
+    const a: Answer = { value, correct, ms, points: scorePoints(correct, ms, slide.timer, slide.speedBonus !== false, slide.points) };
     map.set(p.id, a);
     this.db
       .query(

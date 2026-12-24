@@ -1,74 +1,120 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geist";
+@import "@fontsource-variable/urbanist";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/fraunces";
 @import "@fontsource-variable/caveat";
 
 /* ------------------------------------------------------------------
    DeepMeter design system
-   Layers, not borders: canvas → surface → elevated. Hairlines only
-   where two surfaces of the same colour meet. One accent, used for
-   focus and selection; data colours live only in charts.
+   Black, white and one lime. White cards sit on pale grey with no
+   borders and no shadow; every control is a pill. Black is the main
+   action. Lime means one thing: done, right, or made by AI. Pastels
+   live only on answer options and avatars.
 ------------------------------------------------------------------- */
 :root {
-  --cp-canvas: #f5f5f7;
+  --cp-canvas: #eeefec;
   --cp-surface: #ffffff;
-  --cp-surface-2: #f0f0f3;
-  --cp-surface-3: #e5e5ea;
-  --cp-line: rgb(0 0 0 / 0.07);
-  --cp-line-strong: rgb(0 0 0 / 0.14);
-  --cp-ink: #1d1d1f;
-  --cp-ink-2: #6e6e73;
-  --cp-ink-3: #aeaeb2;
+  --cp-surface-2: #f3f4f1;
+  --cp-surface-3: #dfe1dc;
+  --cp-line: rgb(17 17 17 / 0.08);
+  --cp-line-strong: rgb(17 17 17 / 0.16);
+  --cp-ink: #111111;
+  --cp-ink-2: #62645e;
+  --cp-ink-3: #83857e;
   --cp-ink-inverse: #ffffff;
-  --cp-accent: #2563eb;
-  --cp-accent-soft: #e8f0fe;
-  --cp-good: #15803d;
-  --cp-good-soft: #e8f6ec;
-  --cp-bad: #dc2626;
-  --cp-bad-soft: #fdecec;
-  --cp-warn: #b45309;
-  --cp-warn-soft: #fdf1e0;
-  --cp-shadow-card: 0 0 0 1px rgb(0 0 0 / 0.035), 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 16px -4px rgb(0 0 0 / 0.06);
-  --cp-shadow-float: 0 0 0 1px rgb(0 0 0 / 0.04), 0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 6px rgb(0 0 0 / 0.05);
-  --cp-shadow-pop: 0 0 0 1px rgb(0 0 0 / 0.05), 0 24px 64px -16px rgb(0 0 0 / 0.22), 0 4px 12px rgb(0 0 0 / 0.06);
-  --cp-font-display: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
-  --cp-display-weight: 600;
-  --cp-display-tracking: -0.03em;
-  /* Option colours: distinct hues at similar weight; each option also carries a letter. */
-  --cp-opt-1: #3a6ff7; --cp-opt-2: #e8833a; --cp-opt-3: #1f9e89; --cp-opt-4: #d9486d;
-  --cp-opt-5: #8b6ad8; --cp-opt-6: #d9a520; --cp-opt-7: #3b9ccc; --cp-opt-8: #6f8a3c;
+  /* Lime fill, the dark text that sits on it, and a readable lime for text on white. */
+  --cp-accent: #c8f04b;
+  --cp-on-accent: #111111;
+  --cp-accent-soft: #edf9cd;
+  --cp-accent-text: #48660a;
+  --cp-good: #48660a;
+  --cp-good-soft: #edf9cd;
+  --cp-good-fill: #c8f04b;
+  --cp-on-good: #111111;
+  --cp-bad: #c8402a;
+  --cp-bad-soft: #ffe6df;
+  --cp-warn: #8a5a06;
+  --cp-warn-soft: #fff0cc;
+  --cp-paper: #ffffff;
+  --cp-paper-tile: #f3f4f1;
+  --cp-paper-tile-2: #e6e8e3;
+  --cp-stage-open: var(--cp-ink);
+  --cp-shadow-card: 0 0 #0000;
+  --cp-shadow-float: 0 18px 40px -18px rgb(17 17 17 / 0.22);
+  --cp-shadow-pop: 0 30px 70px -20px rgb(17 17 17 / 0.34), 0 2px 8px rgb(17 17 17 / 0.05);
+  --cp-font-display: "Urbanist Variable", ui-sans-serif, system-ui, sans-serif;
+  --cp-display-weight: 500;
+  --cp-display-tracking: -0.04em;
+  /* Option colours: bright pastels with black letters. Lime is left out on purpose, it means "right". */
+  --cp-on-opt: #111111;
+  --cp-opt-1: #b9a8ff; --cp-opt-2: #ff9e85; --cp-opt-3: #ffcf5a; --cp-opt-4: #8fcdf5;
+  --cp-opt-5: #f6a9d6; --cp-opt-6: #7fd8c2; --cp-opt-7: #d8c2a2; --cp-opt-8: #b3bcc9;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --cp-canvas: #0a0a0b;
-    --cp-surface: #161618;
-    --cp-surface-2: #1f1f23;
-    --cp-surface-3: #2b2b30;
+    --cp-canvas: #0d0e0c;
+    --cp-surface: #191a17;
+    --cp-paper: #191a17;
+    --cp-paper-tile: #262824;
+    --cp-paper-tile-2: #353731;
+    --cp-surface-2: #242522;
+    --cp-surface-3: #32342f;
     --cp-line: rgb(255 255 255 / 0.09);
     --cp-line-strong: rgb(255 255 255 / 0.18);
-    --cp-ink: #f5f5f7;
-    --cp-ink-2: #a1a1a6;
-    --cp-ink-3: #6e6e73;
-    --cp-ink-inverse: #0a0a0b;
-    --cp-accent: #3b82f6;
-    --cp-accent-soft: #15243f;
-    --cp-good: #4ade80;
-    --cp-good-soft: #10251a;
-    --cp-bad: #f87171;
-    --cp-bad-soft: #2d1416;
-    --cp-warn: #fbbf24;
-    --cp-warn-soft: #2a2010;
-    --cp-shadow-card: 0 0 0 1px rgb(255 255 255 / 0.07);
-    --cp-shadow-float: 0 0 0 1px rgb(255 255 255 / 0.09), 0 16px 40px -8px rgb(0 0 0 / 0.7);
-    --cp-shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.1), 0 32px 80px -16px rgb(0 0 0 / 0.9);
+    --cp-ink: #f6f7f3;
+    --cp-ink-2: #a9aba4;
+    --cp-ink-3: #82847d;
+    --cp-ink-inverse: #111111;
+    --cp-accent: #c8f04b;
+    --cp-accent-soft: #2a3116;
+    --cp-accent-text: #d3f56a;
+    --cp-good: #c8f04b;
+    --cp-good-soft: #2a3116;
+    --cp-bad: #ff8d78;
+    --cp-bad-soft: #38201b;
+    --cp-warn: #ffcf5a;
+    --cp-warn-soft: #332a14;
+    --cp-shadow-card: 0 0 #0000;
+    --cp-shadow-float: 0 20px 48px -16px rgb(0 0 0 / 0.8);
+    --cp-shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 32px 80px -16px rgb(0 0 0 / 0.9);
     color-scheme: dark;
   }
 }
+/* The front door: sign-in and join are always black, whatever the device setting. */
+.night {
+    --cp-canvas: #0d0e0c;
+    --cp-surface: #191a17;
+    --cp-paper: #191a17;
+    --cp-paper-tile: #262824;
+    --cp-paper-tile-2: #353731;
+    --cp-surface-2: #242522;
+    --cp-surface-3: #32342f;
+    --cp-line: rgb(255 255 255 / 0.09);
+    --cp-line-strong: rgb(255 255 255 / 0.18);
+    --cp-ink: #f6f7f3;
+    --cp-ink-2: #a9aba4;
+    --cp-ink-3: #82847d;
+    --cp-ink-inverse: #111111;
+    --cp-accent: #c8f04b;
+    --cp-accent-soft: #2a3116;
+    --cp-accent-text: #d3f56a;
+    --cp-good: #c8f04b;
+    --cp-good-soft: #2a3116;
+    --cp-bad: #ff8d78;
+    --cp-bad-soft: #38201b;
+    --cp-warn: #ffcf5a;
+    --cp-warn-soft: #332a14;
+    --cp-shadow-card: 0 0 #0000;
+    --cp-shadow-float: 0 20px 48px -16px rgb(0 0 0 / 0.8);
+    --cp-shadow-pop: 0 0 0 1px rgb(255 255 255 / 0.08), 0 32px 80px -16px rgb(0 0 0 / 0.9);
+    color-scheme: dark;
+    --cp-canvas: #111111;
+    --cp-surface-2: #232422;
+}
 
 @theme inline {
-  --font-sans: "Geist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-sans: "Urbanist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
 
   --color-canvas: var(--cp-canvas);
@@ -83,6 +129,11 @@
   --color-ink-inverse: var(--cp-ink-inverse);
   --color-accent: var(--cp-accent);
   --color-accent-soft: var(--cp-accent-soft);
+  --color-on-accent: var(--cp-on-accent);
+  --color-accent-text: var(--cp-accent-text);
+  --color-good-fill: var(--cp-good-fill);
+  --color-on-good: var(--cp-on-good);
+  --color-on-opt: var(--cp-on-opt);
   --color-good: var(--cp-good);
   --color-good-soft: var(--cp-good-soft);
   --color-bad: var(--cp-bad);
@@ -101,57 +152,80 @@
 html, body, #root { height: 100%; }
 body {
   @apply bg-canvas text-ink antialiased;
-  font-feature-settings: "ss01", "cv11", "tnum";
+  font-weight: 500;
   -webkit-tap-highlight-color: transparent;
   text-rendering: optimizeLegibility;
 }
-::selection { background: color-mix(in srgb, var(--cp-accent) 22%, transparent); }
-:focus-visible { outline: 2px solid var(--cp-accent); outline-offset: 2px; border-radius: 6px; }
+::selection { background: color-mix(in srgb, var(--cp-accent) 60%, transparent); }
+:focus-visible:not(.input) { outline: 2.5px solid var(--cp-ink); outline-offset: 2px; }
 button:not(:disabled), [role="button"] { cursor: pointer; }
 
 /* ---------- Type scale ---------- */
 @utility t-display { @apply text-[clamp(2.75rem,6vw,4.5rem)] leading-[1.02]; font-family: var(--cp-font-display); font-weight: var(--cp-display-weight); letter-spacing: var(--cp-display-tracking); }
 @utility t-hero { @apply leading-[1.02]; font-family: var(--cp-font-display); font-weight: var(--cp-display-weight); letter-spacing: var(--cp-display-tracking); }
-@utility t-title { @apply text-[28px] font-semibold leading-[1.15] tracking-[-0.02em]; }
-@utility t-title2 { @apply text-[22px] font-semibold leading-[1.2] tracking-[-0.015em]; }
-@utility t-headline { @apply text-[17px] font-medium leading-snug; }
+@utility t-title { @apply text-[34px] font-medium leading-[1.08] tracking-[-0.035em]; }
+@utility t-title2 { @apply text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]; }
+@utility t-headline { @apply text-[18px] font-semibold leading-snug tracking-[-0.01em]; }
 @utility t-body { @apply text-[15px] leading-relaxed; }
 @utility t-footnote { @apply text-[13px] leading-snug text-ink-2; }
 @utility eyebrow { @apply text-[15px] font-medium text-ink-2; font-family: var(--cp-font-display); letter-spacing: -0.005em; }
 @utility num { @apply tabular-nums; }
+/* Big thin number; put a small grey word beside it. */
+@utility figure { @apply tabular-nums leading-none; font-weight: 400; letter-spacing: -0.05em; }
+/* Two-tone headline: the first line in ink, the second in grey. */
+.two-tone { font-weight: 500; letter-spacing: -0.045em; line-height: 1.02; text-wrap: balance; }
+.two-tone > span { display: block; }
+.two-tone > span + span { color: var(--cp-ink-3); }
 
-/* ---------- Controls ---------- */
+/* ---------- Controls: everything is a pill, 48px tall by default ---------- */
 @utility btn {
-  @apply inline-flex h-10 shrink-0 select-none items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-medium
-    transition-[background-color,color,transform,box-shadow,opacity] duration-200 ease-out
-    active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40;
+  @apply inline-flex h-12 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[15px] font-semibold
+    transition-[background-color,color,transform,opacity] duration-200 ease-out
+    active:scale-[0.97] disabled:pointer-events-none disabled:opacity-35;
 }
 @utility btn-primary { @apply btn bg-ink text-ink-inverse hover:opacity-85; }
-@utility btn-secondary { @apply btn bg-surface text-ink shadow-card hover:bg-surface-2; }
-@utility btn-ghost { @apply btn text-ink-2 hover:bg-surface-2 hover:text-ink; }
-@utility btn-danger { @apply btn text-bad hover:bg-bad-soft; }
-@utility btn-accent { @apply btn bg-accent text-white hover:opacity-90; }
-@utility btn-sm { @apply h-8 gap-1.5 rounded-lg px-3 text-[13px]; }
-@utility btn-lg { @apply h-12 rounded-2xl px-6 text-[16px]; }
-@utility btn-icon { @apply w-10 px-0; }
+/* White pill, for use on the grey canvas. */
+@utility btn-secondary { @apply btn bg-surface text-ink hover:bg-surface-3; }
+/* Pale grey pill: a tint, so it reads on white and on grey alike. */
+@utility btn-ghost { @apply btn bg-ink/[0.06] text-ink hover:bg-ink/[0.11]; }
+@utility btn-danger { @apply btn bg-ink/[0.06] text-ink hover:bg-bad-soft hover:text-bad; }
+/* Finished: lime with a tick. */
+@utility btn-done { @apply btn bg-good-fill text-on-good; }
+@utility btn-sm { @apply h-9 gap-1.5 px-3.5 text-[14px]; }
+@utility btn-lg { @apply h-14 px-7 text-[17px]; }
+@utility btn-icon { @apply w-12 px-0; }
+/* Round grey icon button. */
+@utility icon-btn {
+  @apply grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink transition-[background-color,color,transform,opacity] duration-200
+    hover:bg-ink/[0.12] active:scale-[0.94] disabled:pointer-events-none disabled:opacity-30;
+}
+@utility icon-btn-sm { @apply h-8 w-8; }
+/* Tap-on chip: grey when off, black when on. */
+@utility pick {
+  @apply inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.06] px-3.5 text-[14px] font-semibold text-ink
+    transition-[background-color,color,transform] duration-200 hover:bg-ink/[0.11] active:scale-[0.97] disabled:opacity-40;
+}
+.pick[aria-checked="true"], .pick[aria-pressed="true"] { background: var(--cp-ink); color: var(--cp-ink-inverse); }
 
 @utility input {
-  @apply h-10 w-full rounded-xl bg-surface-2 px-3.5 text-[15px] text-ink placeholder:text-ink-3
-    ring-1 ring-transparent ring-inset transition-[background-color,box-shadow] duration-200
-    focus:bg-surface focus:ring-accent focus:outline-none;
+  @apply h-12 w-full rounded-2xl bg-surface-2 px-4 text-[16px] font-medium text-ink placeholder:text-ink-3
+    ring-2 ring-transparent ring-inset transition-[background-color,box-shadow] duration-200
+    focus:ring-ink focus:outline-none;
 }
-textarea.input { @apply h-auto py-2.5; }
-select.input {
-  appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' viewBox='0 0 24 24' stroke='%236e6e73' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  padding-right: 2.25rem;
+textarea.input { @apply h-auto py-3; }
+/* Correct-answer mark: an empty grey circle that turns lime with a tick. */
+.mark {
+  appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border-radius: 99px; cursor: pointer;
+  background: color-mix(in srgb, var(--cp-ink) 10%, transparent) center / 14px no-repeat; transition: background-color 0.2s, transform 0.2s var(--ease-spring);
 }
-@utility card { @apply rounded-2xl bg-surface shadow-card; }
+.mark:checked {
+  background-color: var(--cp-good-fill); transform: scale(1.08);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 12.5l5 5L20 6.5'/%3E%3C/svg%3E");
+}
+@utility card { @apply rounded-3xl bg-surface shadow-card; }
 @utility hairline { @apply border-line; }
 @utility label { @apply mb-1.5 block text-[13px] font-medium text-ink-2; }
-@utility chip { @apply inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-[13px] font-medium; }
+@utility chip { @apply inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold; }
 
 /* ---------- Motion ---------- */
 @keyframes pop { from { transform: scale(0.96); opacity: 0 } to { transform: scale(1); opacity: 1 } }
@@ -165,6 +239,8 @@ select.input {
 }
 @keyframes pulse-dot { 0%, 100% { transform: scale(1); opacity: 1 } 50% { transform: scale(1.6); opacity: 0.35 } }
 @keyframes sheet-in { from { transform: translateY(16px) scale(0.98); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes done { 0% { transform: scale(0.9) } 45% { transform: scale(1.05) } 100% { transform: scale(1) } }
+.animate-done { animation: done 0.4s var(--ease-out-quint) both; }
 .animate-pop { animation: pop 0.28s var(--ease-out-quint) both; }
 .animate-rise { transform-origin: bottom; animation: rise 0.8s var(--ease-out-quint) both; }
 .animate-fade-up { animation: fade-up 0.4s var(--ease-out-quint) both; }
@@ -294,16 +370,29 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], lab
 [data-slide-theme="ocean"].theme-bg::after { background: radial-gradient(circle, rgb(45 212 191 / 0.45), transparent 60%); }
 [data-slide-theme="ocean"].theme-bg > .aurora-2 { background: radial-gradient(circle, rgb(147 197 253 / 0.3), transparent 60%); }
 
+/* Every other theme keeps its own accent; these map it onto the new roles. */
+[data-slide-theme]:not([data-slide-theme="paper"]) {
+  --cp-accent-text: var(--cp-accent); --cp-stage-open: var(--cp-accent); --cp-good-fill: var(--cp-good);
+  --cp-on-accent: var(--cp-ink-inverse); --cp-on-good: var(--cp-ink-inverse); --cp-on-opt: var(--cp-ink-inverse);
+}
+
 /* ---------- Projector stage: the slide sits in a framed panel on a desk ---------- */
 .desk { background: color-mix(in srgb, var(--cp-ink) 7%, var(--cp-canvas)); }
-.stage { box-shadow: var(--cp-shadow-float), 0 0 0 2px var(--cp-stage-stroke, transparent); transition: box-shadow .5s var(--ease-out-quint); }
-.stage[data-state="open"] { --cp-stage-stroke: var(--cp-accent); }
-.stage[data-state="revealed"] { --cp-stage-stroke: var(--cp-good); }
+/* Paper: the desk is the pale grey and the slide is one white card; its answer tiles turn grey.
+   Screens made of tiles (lobby, winners) skip the card and sit straight on the grey. */
+.desk[data-slide-theme="paper"] { background: var(--cp-canvas); }
+.desk[data-slide-theme="paper"] .stage[data-tiles] { --cp-shadow-float: 0 0 #0000; }
+.desk[data-slide-theme="paper"] .stage:not([data-tiles]) {
+  --cp-canvas: var(--cp-paper); --cp-surface: var(--cp-paper-tile); --cp-surface-2: var(--cp-paper-tile-2); --cp-shadow-float: 0 0 #0000;
+}
+.stage { box-shadow: var(--cp-shadow-float), 0 0 0 3px var(--cp-stage-stroke, transparent); transition: box-shadow .5s var(--ease-out-quint); }
+.stage[data-state="open"] { --cp-stage-stroke: var(--cp-stage-open); }
+.stage[data-state="revealed"] { --cp-stage-stroke: var(--cp-good-fill); }
 @keyframes stage-in { from { opacity: 0; transform: translateY(28px) scale(0.985) } to { opacity: 1; transform: none } }
 .stage-in { animation: stage-in .55s var(--ease-out-quint) both; }
 
 /* ---------- Phone celebration ---------- */
-@keyframes edge-good { 0% { box-shadow: inset 0 0 0 0 var(--cp-good); opacity: 1 } 100% { box-shadow: inset 0 0 80px 0 var(--cp-good); opacity: 0 } }
+@keyframes edge-good { 0% { box-shadow: inset 0 0 0 0 var(--cp-good-fill); opacity: 1 } 100% { box-shadow: inset 0 0 80px 0 var(--cp-good-fill); opacity: 0 } }
 @keyframes edge-fast { 0% { box-shadow: inset 0 0 0 0 var(--cp-accent); opacity: 1 } 60% { opacity: 1 } 100% { box-shadow: inset 0 0 140px 0 var(--cp-accent); opacity: 0 } }
 .flash-good { animation: edge-good .9s ease-out both; }
 .flash-fast { animation: edge-fast 1.4s ease-out both; }
@@ -339,24 +428,12 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], lab
 @keyframes tick { 0% { transform: scale(1) } 30% { transform: scale(1.12) } 100% { transform: scale(1) } }
 .tick { animation: tick 0.3s ease-out; }
 
-/* ---------- Claymorphism: inflated, soft phone cards that press in ---------- */
-.clay {
-  background: var(--cp-surface);
-  border-radius: 22px;
-  box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.75), inset 0 -5px 10px rgb(0 0 0 / 0.06), inset 0 0 0 1px rgb(0 0 0 / 0.03), 0 10px 20px -10px rgb(0 0 0 / 0.22);
-  transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
-}
-.clay:hover, .clay:focus-visible { transform: translateY(-2px); }
-.clay:active, .clay[data-pressed] {
-  transform: translateY(2px) scale(0.99);
-  box-shadow: inset 0 4px 8px rgb(0 0 0 / 0.12), inset 0 -1px 0 rgb(255 255 255 / 0.5), 0 2px 4px -2px rgb(0 0 0 / 0.1);
-}
-[data-slide-theme="chalk"] .clay, [data-slide-theme="midnight"] .clay, [data-slide-theme="ocean"] .clay {
-  box-shadow: inset 0 1.5px 0 rgb(255 255 255 / 0.18), inset 0 -5px 10px rgb(0 0 0 / 0.3), 0 10px 20px -10px rgb(0 0 0 / 0.6);
-}
+/* ---------- Phone answer cards: flat, round, and they press in ---------- */
+.answer { background: var(--cp-surface); border-radius: 24px; box-shadow: var(--cp-shadow-card); transition: transform 0.15s ease-out, background-color 0.2s; }
+button.answer:active { transform: scale(0.97); }
 
 /* ---------- Phone micro-interactions ---------- */
 @keyframes check-draw { to { stroke-dashoffset: 0 } }
 .check-draw { stroke-dasharray: 40; stroke-dashoffset: 40; animation: check-draw 0.25s 0.1s ease-out forwards; }
-@keyframes pill-flash { 0% { background: var(--cp-good-soft); color: var(--cp-good); transform: scale(1.12) } 100% { transform: scale(1) } }
+@keyframes pill-flash { 0% { background: var(--cp-good-fill); color: var(--cp-on-good); transform: scale(1.12) } 100% { transform: scale(1) } }
 .pill-flash { animation: pill-flash 0.9s ease-out; }

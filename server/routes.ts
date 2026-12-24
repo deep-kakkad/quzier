@@ -8,9 +8,12 @@ import { rank } from './scoring.ts';
 import { MAX_IMPORT_CHARS, aiEnabled, importPlain, importWithAi } from './quizImport.ts';
 import { aggregate } from '../shared/answers.ts';
 import {
+  DEFAULT_POINTS,
   DEFAULT_THEME,
   MAX_IMAGE_CHARS,
+  POINT_CHOICES,
   THEME_IDS,
+  TIMER_CHOICES,
   isInteractive,
   isQuiz,
   isScored,
@@ -53,7 +56,7 @@ export function cleanSlides(input: unknown): Slide[] | null {
       type,
       question: clean(r.question, 300),
       options,
-      timer: isInteractive(type) && [0, 10, 20, 30, 60].includes(Number(r.timer)) ? Number(r.timer) : 0,
+      timer: isInteractive(type) && TIMER_CHOICES.includes(Number(r.timer)) ? Number(r.timer) : 0,
     };
     if (type === 'heading') slide.body = clean(r.body, 1000);
     if (type === 'quiz' || type === 'tf') {
@@ -87,7 +90,10 @@ export function cleanSlides(input: unknown): Slide[] | null {
       slide.imageUrl = isImageUrl(u) ? u : '';
     }
     if (type === 'mcq' || type === 'ynm' || type === 'quiz' || type === 'tf') slide.chart = r.chart === 'dots' ? 'dots' : 'bars';
-    if (isScored(slide)) slide.speedBonus = r.speedBonus !== false;
+    if (isScored(slide)) {
+      slide.speedBonus = r.speedBonus !== false;
+      if (POINT_CHOICES.includes(Number(r.points)) && Number(r.points) !== DEFAULT_POINTS) slide.points = Number(r.points);
+    }
     out.push(slide);
   }
   return out;

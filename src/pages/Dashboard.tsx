@@ -4,7 +4,7 @@ import { Check, Copy, Folder as FolderIcon, FolderInput, LayoutGrid, Link2, LogO
 import { api } from '../lib/api';
 import { timeAgo } from '../lib/hooks';
 import Logo from '../components/Logo';
-import { EmptyState, LiveDot, Menu, menuItem, useDialog } from '../components/ui';
+import { EmptyState, Fact, LiveDot, Menu, menuItem, useDialog } from '../components/ui';
 import ImportDialog from '../components/ImportDialog';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { themeMeta } from '../lib/themes';
@@ -145,22 +145,22 @@ export default function Dashboard() {
   return (
     <div className="min-h-full">
       <header className="sticky top-0 z-20 bg-canvas/80 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+        <div className="mx-auto flex h-20 max-w-6xl items-center justify-between px-6">
           <Logo className="text-[17px]" />
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-2">
             <button className="btn-primary" onClick={() => create()} disabled={busy === 'new'}>
-              <Plus className="h-4 w-4" strokeWidth={2.5} /> New presentation
+              <Plus className="h-4 w-4" strokeWidth={2.5} /> <span>New<span className="hidden sm:inline"> presentation</span></span>
             </button>
-            <button className="btn-ghost" onClick={() => setImporting(true)} title="Paste questions, options and answers">
+            <button className="btn-secondary" onClick={() => setImporting(true)} title="Paste questions, options and answers">
               <WandSparkles className="h-4 w-4" /> <span className="hidden sm:inline">Paste a quiz</span>
             </button>
-            <button className="btn-ghost btn-icon" onClick={logout} aria-label="Log out" title="Log out"><LogOut className="h-4 w-4" /></button>
+            <button className="btn-secondary btn-icon" onClick={logout} aria-label="Log out" title="Log out"><LogOut className="h-4 w-4" /></button>
           </div>
         </div>
       </header>
 
       <main className="mx-auto max-w-6xl px-6 pt-4 pb-20">
-        <div className="flex flex-col gap-8 md:flex-row md:gap-12">
+        <div className="flex flex-col gap-8 md:flex-row md:gap-8">
           <nav aria-label="Library" className="md:w-52 md:shrink-0">
             <p className="eyebrow mb-2 hidden px-3 md:block">Library</p>
             <div className="flex gap-1 overflow-x-auto md:flex-col">
@@ -168,7 +168,7 @@ export default function Dashboard() {
               {folders.map((f) => (
                 <FolderButton key={f.id} active={current === f.id} onClick={() => setCurrent(f.id)} label={f.name} n={count(f.id)} icon={<FolderIcon className="h-4 w-4" />} />
               ))}
-              <button className="btn-ghost shrink-0 justify-start px-3 text-[14px]" onClick={newFolder}>
+              <button className="flex h-11 shrink-0 items-center gap-2.5 rounded-full px-4 text-[15px] font-semibold text-ink-2 transition-colors hover:bg-ink/[0.06] hover:text-ink" onClick={newFolder}>
                 <Plus className="h-4 w-4" /> New folder
               </button>
             </div>
@@ -178,16 +178,16 @@ export default function Dashboard() {
             <div className="mb-6 flex items-end justify-between gap-4">
               <h1 className="t-title">{currentFolder ? currentFolder.name : 'All presentations'}</h1>
               {currentFolder && (
-                <div className="flex gap-1">
-                  <button className="btn-ghost btn-sm" onClick={() => renameFolder(currentFolder)}><Pencil className="h-3.5 w-3.5" /> Rename</button>
-                  <button className="btn-danger btn-sm" onClick={() => deleteFolder(currentFolder)}><Trash2 className="h-3.5 w-3.5" /> Delete</button>
+                <div className="flex gap-2">
+                  <button className="icon-btn" onClick={() => renameFolder(currentFolder)} aria-label="Rename folder" title="Rename folder"><Pencil className="h-4 w-4" /></button>
+                  <button className="icon-btn hover:bg-bad-soft hover:text-bad" onClick={() => deleteFolder(currentFolder)} aria-label="Delete folder" title="Delete folder"><Trash2 className="h-4 w-4" /></button>
                 </div>
               )}
             </div>
 
             {items === null ? (
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3" aria-busy>
-                {[0, 1, 2].map((i) => <div key={i} className="aspect-[4/3] animate-pulse rounded-2xl bg-surface-2" />)}
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-busy>
+                {[0, 1, 2].map((i) => <div key={i} className="aspect-[4/3] animate-pulse rounded-3xl bg-surface-3/50" />)}
               </div>
             ) : visible.length === 0 ? (
               <EmptyState
@@ -199,16 +199,16 @@ export default function Dashboard() {
                 <button className="btn-secondary" onClick={() => setImporting(true)}><WandSparkles className="h-4 w-4" /> Paste a quiz</button>
               </EmptyState>
             ) : (
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {visible.map((p, i) => (
                   <article
                     key={p.id}
                     className="group card animate-fade-up relative overflow-hidden hover:z-30 focus-within:z-30 transition-[transform,box-shadow] duration-300 ease-[var(--ease-out-quint)] hover:-translate-y-0.5 hover:shadow-float"
                     style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
                   >
-                    <Link to={`/edit/${p.id}`} className="block">
+                    <Link to={`/edit/${p.id}`} className="block p-3 pb-0">
                       <DeckThumb deck={p} />
-                      <div className="px-5 pt-4 pb-3">
+                      <div className="px-2 pt-4 pb-4">
                         <h2 className="t-headline truncate">{p.title}</h2>
                         <p className="t-footnote mt-0.5 truncate">
                           {p.slideCount} slide{p.slideCount === 1 ? '' : 's'} · {timeAgo(p.updatedAt)}
@@ -217,15 +217,15 @@ export default function Dashboard() {
                         </p>
                       </div>
                     </Link>
-                    <footer className="flex items-center gap-1.5 px-4 pb-4">
-                      <button className="btn-primary btn-sm" onClick={() => present(p.id)} disabled={busy === p.id || p.slideCount === 0}>
+                    <footer className="flex items-center gap-2 px-4 pb-4">
+                      <button className="btn-primary h-10 px-4" onClick={() => present(p.id)} disabled={busy === p.id || p.slideCount === 0}>
                         <Play className="h-3.5 w-3.5 fill-current" /> Present
                       </button>
-                      <Link to={`/edit/${p.id}`} className="btn-ghost btn-sm">Edit</Link>
-                      <div className="ml-auto">
+                      <Link to={`/edit/${p.id}`} className="icon-btn ml-auto" aria-label={`Edit ${p.title}`} title="Edit"><Pencil className="h-4 w-4" /></Link>
+                      <div>
                         <Menu
                           up
-                          button={<button className="btn-ghost btn-sm btn-icon w-8" aria-label={`More actions for ${p.title}`}><MoreHorizontal className="h-4 w-4" /></button>}
+                          button={<button className="icon-btn" aria-label={`More actions for ${p.title}`}><MoreHorizontal className="h-4 w-4" /></button>}
                         >
                           <button className={menuItem} role="menuitem" onClick={() => copyLink(p)}><Link2 className="h-4 w-4 text-ink-3" /> Copy join link</button>
                           <button className={menuItem} role="menuitem" onClick={() => duplicate(p)}><Copy className="h-4 w-4 text-ink-3" /> Duplicate</button>
@@ -251,24 +251,25 @@ export default function Dashboard() {
         </div>
 
         {sessions.length > 0 && (
-          <section className="mt-16 md:ml-64">
+          <section className="mt-14 md:ml-60">
             <h2 className="t-title2 mb-4">Past sessions</h2>
-            <div className="card divide-y divide-line">
+            <div className="card p-2">
               {sessions.map((s) => (
-                <div key={s.id} className="flex items-center gap-4 px-5 py-3.5">
+                <div key={s.id} className="flex items-center gap-3 rounded-2xl px-4 py-3 transition-colors hover:bg-surface-2">
                   <div className="min-w-0 flex-1">
                     <p className="t-headline flex items-center gap-2 truncate">
                       {!s.endedAt && <LiveDot />}
                       {s.title}
                     </p>
                     <p className="t-footnote num">
-                      {new Date(s.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} · {s.participants} student{s.participants === 1 ? '' : 's'}
+                      {new Date(s.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}
                       {!s.endedAt && ` · live, code ${s.code}`}
                     </p>
                   </div>
-                  {!s.endedAt && <Link to={`/present/${s.id}`} className="btn-secondary btn-sm">Resume</Link>}
-                  <Link to={`/results/${s.id}`} className="btn-ghost btn-sm">Results</Link>
-                  <button className="btn-ghost btn-sm btn-icon w-8 text-ink-3 hover:text-bad" onClick={() => removeSession(s)} aria-label="Delete session"><Trash2 className="h-4 w-4" /></button>
+                  <span className="mr-3 hidden w-20 sm:block"><Fact label="Students">{s.participants}</Fact></span>
+                  {!s.endedAt && <Link to={`/present/${s.id}`} className="btn-primary h-10 px-4">Resume</Link>}
+                  <Link to={`/results/${s.id}`} className="btn-ghost h-10 px-4">Results</Link>
+                  <button className="icon-btn hover:bg-bad-soft hover:text-bad" onClick={() => removeSession(s)} aria-label="Delete session"><Trash2 className="h-4 w-4" /></button>
                 </div>
               ))}
             </div>
@@ -285,13 +286,13 @@ function FolderButton({ active, onClick, label, n, icon }: { active: boolean; on
     <button
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-9 shrink-0 items-center gap-2.5 rounded-lg px-3 text-left text-[14px] transition-colors ${
-        active ? 'bg-surface font-medium text-ink shadow-card' : 'text-ink-2 hover:bg-surface-2 hover:text-ink'
+      className={`flex h-11 shrink-0 items-center gap-2.5 rounded-full px-4 text-left text-[15px] transition-colors ${
+        active ? 'bg-surface font-semibold text-ink' : 'font-medium text-ink-2 hover:bg-ink/[0.06] hover:text-ink'
       }`}
     >
       <span className={active ? 'text-ink' : 'text-ink-3'}>{icon}</span>
       <span className="max-w-40 flex-1 truncate">{label}</span>
-      <span className="num text-[12px] text-ink-3">{n}</span>
+      <span className="num text-[13px] text-ink-3">{n}</span>
     </button>
   );
 }
@@ -303,12 +304,12 @@ function DeckThumb({ deck }: { deck: PresentationSummary }) {
   const kinds = [...new Set(deck.types)].slice(0, 6);
   const t = themeMeta(deck.theme);
   return (
-    <div className="relative aspect-[16/10] p-5" style={{ background: t.preview.bg }}>
-      <div className="flex h-full flex-col justify-between rounded-lg p-4 shadow-card transition-transform duration-300 group-hover:scale-[1.02]"
+    <div className="relative aspect-[16/10] rounded-2xl p-4" style={{ background: t.preview.bg }}>
+      <div className="flex h-full flex-col justify-between rounded-xl p-4 shadow-card transition-transform duration-300 group-hover:scale-[1.02]"
         style={{ background: t.dark ? 'rgb(255 255 255 / 0.08)' : t.preview.surface, color: t.preview.ink }}>
         <div>
-          <p className="eyebrow mb-1.5 flex items-center gap-1.5 text-[10px]" style={{ color: t.preview.ink, opacity: 0.55 }}><Icon className="h-3 w-3" />{first ? SLIDE_LABELS[first.type] : 'Empty'}</p>
-          <p className="line-clamp-2 text-[15px] font-semibold leading-snug tracking-[-0.01em]" style={{ fontFamily: t.preview.serif ? '"Fraunces Variable", Georgia, serif' : undefined }}>{first?.question || deck.title}</p>
+          <p className="eyebrow mb-1.5 flex items-center gap-1.5 text-[12px]" style={{ color: t.preview.ink, opacity: 0.55 }}><Icon className="h-3 w-3" />{first ? SLIDE_LABELS[first.type] : 'Empty'}</p>
+          <p className="line-clamp-2 text-[17px] font-semibold leading-[1.15] tracking-[-0.02em]" style={{ fontFamily: t.preview.serif ? '"Fraunces Variable", Georgia, serif' : undefined }}>{first?.question || deck.title}</p>
         </div>
         <div className="flex items-center gap-1.5" style={{ color: t.preview.ink, opacity: 0.45 }}>
           {kinds.map((k) => {

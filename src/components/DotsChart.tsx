@@ -21,15 +21,15 @@ export default function DotsChart({ options, counts, correct, size = 'md' }: { o
               ))}
             </div>
             <div className="text-center">
-              <div className={`num font-semibold ${xl ? 'text-[34px]' : 'text-[17px]'}`}>
-                {total ? Math.round((100 * n) / total) : 0}%<span className={`ml-2 font-normal text-ink-3 ${xl ? 'text-xl' : 'text-[12px]'}`}>{n}</span>
+              <div className={`figure ${xl ? 'text-[52px]' : 'text-[24px]'}`}>
+                {total ? Math.round((100 * n) / total) : 0}%<span className={`ml-2 font-medium tracking-normal text-ink-2 ${xl ? 'text-xl' : 'text-[14px]'}`}>{n} {n === 1 ? 'vote' : 'votes'}</span>
               </div>
               <div className={`mt-1.5 flex items-center justify-center gap-2 font-medium ${xl ? 'text-[22px]' : 'text-[13px]'}`}>
-                <span className={`num grid shrink-0 place-items-center rounded-md font-semibold text-white ${xl ? 'h-8 w-8 text-base' : 'h-5 w-5 text-[10px]'}`} style={{ background: optionColor(i) }}>
+                <span className={`num grid shrink-0 place-items-center rounded-md font-semibold text-on-opt ${xl ? 'h-8 w-8 text-base' : 'h-5 w-5 text-[10px]'}`} style={{ background: optionColor(i) }}>
                   {letter(i)}
                 </span>
                 <span className="line-clamp-2">{opt}</span>
-                {correct?.includes(i) && <Check className={`text-good ${xl ? 'h-6 w-6' : 'h-4 w-4'}`} strokeWidth={2.5} />}
+                {correct?.includes(i) && <span className={`grid shrink-0 place-items-center rounded-full bg-good-fill text-on-good ${xl ? 'h-8 w-8' : 'h-5 w-5'}`}><Check className={xl ? 'h-5 w-5' : 'h-3.5 w-3.5'} strokeWidth={2.75} /></span>}
               </div>
             </div>
           </div>
