@@ -7,6 +7,7 @@ import { isAuthed, verifySocketToken } from './auth.ts';
 import { isProfane } from './profanity.ts';
 import { rank, scorePoints } from './scoring.ts';
 import { aggregate, isCorrect, validateAnswer } from '../shared/answers.ts';
+import { BUZZ_SETTLE_MS, buzzEntries, buzzOrder, buzzSeconds, buzzUp, buzzWinner, callNext, canBuzz, dropBuzz, mark, newBuzz, press, reactionTime, type BuzzState } from '../shared/buzzer.ts';
 import {
   AVATAR_COUNT,
   DEFAULT_THEME,
@@ -22,6 +23,7 @@ import {
   type JoinErr,
   type JoinOk,
   type Phase,
+  type PlayerBuzz,
   type PlayerView,
   type Slide,
   type ThemeId,
@@ -61,6 +63,7 @@ interface PersistedState {
   scored?: string[];
   visited?: string[];
   hiddenText?: Record<string, string[]>;
+  buzz?: Record<string, BuzzState>;
   qaOpen?: boolean;
 }
 
@@ -93,6 +96,10 @@ interface Live {
   visited: Set<string>;
   /** slideId -> normalised typed answers the teacher hid from the results. */
   hiddenText: Map<string, Set<string>>;
+  /** Buzzer slides: slideId -> who buzzed, whose turn it is and how it ended. */
+  buzz: Map<string, BuzzState>;
+  /** Set while a round of buzzes is being gathered into one update. */
+  buzzTimer: NodeJS.Timeout | null;
   /** Participants who pressed "I'm confused" on the current slide. */
   confused: Set<string>;
   qa: Map<string, Qa>;
@@ -234,6 +241,8 @@ export class LiveManager {
       scored: new Set(st.scored ?? []),
       visited: new Set(st.visited ?? []),
       hiddenText: new Map(Object.entries(st.hiddenText ?? {}).map(([k, v]) => [k, new Set(v)])),
+      buzz: new Map(Object.entries(st.buzz ?? {})),
+      buzzTimer: null,
       confused: new Set(),
       qa: new Map(),
       qaOpen: !!st.qaOpen,
@@ -282,6 +291,13 @@ export class LiveManager {
       if (left <= 0) s.phase = 'closed';
       else s.timer = setTimeout(() => this.timeUp(s), left);
     }
+    const slide = s.slides[s.index];
+    const b = slide?.type === 'buzz' && s.phase === 'open' ? s.buzz.get(slide.id) : undefined;
+    if (b) {
+      // Whoever was answering when the server went down gets a fresh countdown.
+      if (buzzUp(b)) b.upEndsAt = Date.now() + buzzSeconds(slide) * 1000;
+      this.armBuzz(s, slide, b);
+    }
     this.sessions.set(sessionId, s);
     return s;
   }
@@ -303,6 +319,7 @@ export class LiveManager {
       scored: [...s.scored],
       visited: [...s.visited],
       hiddenText: Object.fromEntries([...s.hiddenText].map(([k, v]) => [k, [...v]])),
+      buzz: Object.fromEntries(s.buzz),
       qaOpen: s.qaOpen,
     };
     this.db
@@ -318,6 +335,7 @@ export class LiveManager {
   }
 
   private goTo(s: Live, index: number) {
+    this.leaveBuzz(s);
     this.clearTimer(s);
     s.index = index;
     const slide = s.slides[index];
@@ -331,7 +349,8 @@ export class LiveManager {
       this.reveal(s);
     } else {
       s.phase = 'open';
-      if (slide.timer > 0) {
+      if (slide.type === 'buzz') s.buzz.set(slide.id, newBuzz(s.slideStartedAt, this.sittingOut(s, index)));
+      else if (slide.timer > 0) {
         s.timerEndsAt = s.slideStartedAt + slide.timer * 1000;
         s.timer = setTimeout(() => this.timeUp(s), slide.timer * 1000 + GRACE_MS);
       }
@@ -352,6 +371,7 @@ export class LiveManager {
     const slide = s.slides[s.index];
     if (!slide || !isInteractive(slide.type)) return;
     this.clearTimer(s);
+    if (slide.type === 'buzz') this.leaveBuzz(s);
     s.phase = 'revealed';
     if (this.score(s, slide)) this.saveScores(s);
   }
@@ -360,6 +380,7 @@ export class LiveManager {
   private score(s: Live, slide: Slide): boolean {
     if (!isScored(slide) || s.scored.has(slide.id)) return false;
     s.scored.add(slide.id);
+    if (slide.type === 'buzz') return false; // points were added as each student was marked
     for (const [pid, a] of this.answersFor(s, slide.id)) {
       const p = s.participants.get(pid);
       if (p && a.points) p.score += a.points;
@@ -380,6 +401,7 @@ export class LiveManager {
   }
 
   private async end(s: Live) {
+    this.leaveBuzz(s);
     this.clearTimer(s);
     s.phase = 'ended';
     await this.db.query('UPDATE sessions SET ended_at = now() WHERE id = $1 AND ended_at IS NULL', [s.id]);
@@ -393,6 +415,7 @@ export class LiveManager {
         if (s.phase === 'podium') await this.end(s);
         else if (s.index >= last) {
           if (this.hasQuiz(s) && s.participants.size > 0) {
+            this.leaveBuzz(s);
             this.clearTimer(s);
             // Count quiz slides the teacher skipped past without revealing.
             if (s.slides.map((sl) => this.score(s, sl)).some(Boolean)) this.saveScores(s);
@@ -405,6 +428,7 @@ export class LiveManager {
           s.phase = 'revealed';
         } else if (s.index > 0 && s.phase !== 'ended') this.goTo(s, s.index - 1);
         else if (s.index === 0 && s.phase !== 'ended') {
+          this.leaveBuzz(s);
           this.clearTimer(s);
           s.index = -1;
           s.phase = 'lobby';
@@ -412,7 +436,7 @@ export class LiveManager {
         }
         break;
       case 'close':
-        if (s.phase === 'open' && s.index >= 0 && isInteractive(s.slides[s.index].type)) {
+        if (s.phase === 'open' && s.index >= 0 && isInteractive(s.slides[s.index].type) && s.slides[s.index].type !== 'buzz') {
           this.clearTimer(s);
           s.phase = 'closed';
         }
@@ -420,8 +444,14 @@ export class LiveManager {
       case 'reveal':
         if (s.phase === 'open' || s.phase === 'closed') this.reveal(s);
         break;
+      case 'buzzRight':
+      case 'buzzWrong':
+      case 'buzzSkip':
+        // The id says who the teacher was looking at, so a double tap never marks the next student.
+        this.markBuzz(s, action === 'buzzRight' ? 'right' : action === 'buzzWrong' ? 'wrong' : 'skipped', payload.participantId);
+        return;
       case 'correct':
-        if ((s.phase === 'revealed' || s.phase === 'leaderboard') && isScored(s.slides[s.index] ?? { type: 'heading' })) s.phase = 'correct';
+        if ((s.phase === 'revealed' || s.phase === 'leaderboard') && isScored(s.slides[s.index] ?? { type: 'heading' }) && s.slides[s.index].type !== 'buzz') s.phase = 'correct';
         break;
       case 'leaderboard':
         if ((s.phase === 'revealed' || s.phase === 'correct') && isScored(s.slides[s.index] ?? { type: 'heading' })) s.phase = 'leaderboard';
@@ -454,6 +484,9 @@ export class LiveManager {
           sock?.disconnect(true);
         }
         p.sockets.clear();
+        const slide = s.slides[s.index];
+        const b = slide?.type === 'buzz' && s.phase === 'open' ? s.buzz.get(slide.id) : undefined;
+        if (b && dropBuzz(b, p.id, slide, Date.now())) this.armBuzz(s, slide, b);
         break;
       }
       case 'hideText':
@@ -485,6 +518,134 @@ export class LiveManager {
     }
     this.persistState(s);
     this.broadcast(s);
+  }
+
+  // ---------- Buzzer ----------
+
+  /** The winner of the last buzzer question, if that question said they sit the next one out. */
+  private sittingOut(s: Live, index: number): string | undefined {
+    for (let i = index - 1; i >= 0; i--) {
+      const prev = s.slides[i];
+      if (prev.type !== 'buzz' || !s.visited.has(prev.id)) continue;
+      const winner = prev.winnerSitsOut ? buzzWinner(s.buzz.get(prev.id)) : undefined;
+      // Pointless, and a dead end, when there is nobody else to buzz.
+      const others = [...s.participants.values()].some((p) => !p.kicked && p.id !== winner);
+      return winner && others ? winner : undefined;
+    }
+    return undefined;
+  }
+
+  /** Closes the current buzzer question when the teacher moves on or shows the answer. */
+  private leaveBuzz(s: Live) {
+    const slide = s.slides[s.index];
+    const b = slide?.type === 'buzz' ? s.buzz.get(slide.id) : undefined;
+    if (!b || b.over) return;
+    const up = buzzUp(b);
+    if (up) up.status = 'line'; // buzzed, never marked
+    b.upEndsAt = null;
+    b.over = 'answer';
+  }
+
+  /** Starts whichever clock the buzzer needs: naming the first student, or the limit on a typed answer. */
+  private armBuzz(s: Live, slide: Slide, b: BuzzState) {
+    this.clearTimer(s);
+    if (b.over) return;
+    if (!buzzUp(b)) {
+      if (!b.recs.some((r) => r.status === 'line')) return;
+      s.timer = setTimeout(() => {
+        s.timer = null;
+        if (!callNext(b, slide, Date.now())) return;
+        this.armBuzz(s, slide, b);
+        this.persistState(s);
+        this.broadcast(s);
+      }, BUZZ_SETTLE_MS);
+    } else if (slide.answerBy === 'phone' && b.upEndsAt) {
+      s.timer = setTimeout(() => this.markBuzz(s, 'wrong'), Math.max(0, b.upEndsAt - Date.now()) + GRACE_MS);
+    }
+  }
+
+  private buzz(s: Live, p: Participant, msg: { index?: unknown; round?: unknown; ms?: unknown }): string | null {
+    const slide = s.slides[s.index];
+    const b = slide?.type === 'buzz' ? s.buzz.get(slide.id) : undefined;
+    if (!b || s.phase !== 'open' || b.over) return 'This question is over.';
+    if (msg.index !== s.index || msg.round !== b.round) return 'The buzzers were reset. Try again.';
+    if (b.sitOut === p.id) return 'You sit this one out.';
+    const waiting = !!buzzUp(b) || b.recs.some((r) => r.status === 'line');
+    if (!press(b, p.id, reactionTime(msg.ms, Date.now() - b.litAt))) return 'You already buzzed.';
+    if (!waiting) this.armBuzz(s, slide, b);
+    this.persistState(s);
+    for (const sid of p.sockets) this.io.to(sid).emit('player:view', this.playerView(s, p));
+    this.buzzSoon(s);
+    return null;
+  }
+
+  /** A whole class can buzz within a second, so their updates go out together. */
+  private buzzSoon(s: Live) {
+    if (s.buzzTimer) return;
+    s.buzzTimer = setTimeout(() => {
+      s.buzzTimer = null;
+      const slide = s.slides[s.index];
+      const b = slide?.type === 'buzz' ? s.buzz.get(slide.id) : undefined;
+      if (!b) return;
+      this.broadcastHost(s);
+      // Only places in line change here; a change of turn is sent to everyone when it happens.
+      for (const r of b.recs) {
+        const p = r.status === 'line' ? s.participants.get(r.pid) : undefined;
+        if (!p?.sockets.size) continue;
+        const view = this.playerView(s, p);
+        for (const sid of p.sockets) this.io.to(sid).emit('player:view', view);
+      }
+    }, 120);
+  }
+
+  private markBuzz(s: Live, verdict: 'right' | 'wrong' | 'skipped', pid?: string, said?: string) {
+    const slide = s.slides[s.index];
+    const b = slide?.type === 'buzz' && s.phase === 'open' ? s.buzz.get(slide.id) : undefined;
+    if (!b || (pid && buzzUp(b)?.pid !== pid)) return;
+    const now = Date.now();
+    const r = mark(b, slide, verdict, now, said);
+    if (!r) return;
+    const p = s.participants.get(r.pid);
+    if (p && verdict !== 'skipped') {
+      this.answersFor(s, slide.id).set(p.id, { value: said ?? '', correct: verdict === 'right', points: r.points, ms: r.ms });
+      p.score += r.points;
+      this.db
+        .query(
+          `INSERT INTO responses (id, session_id, slide_id, participant_id, value, is_correct, points, answered_ms)
+           VALUES ($1, $2, $3, $4, $5::jsonb, $6, $7, $8) ON CONFLICT DO NOTHING`,
+          [id(), s.id, slide.id, p.id, JSON.stringify(said ?? ''), verdict === 'right', r.points, r.ms],
+        )
+        .catch((e) => console.error('[live] save buzz failed', e));
+      if (r.points)
+        this.db.query('UPDATE participants SET score = $2 WHERE id = $1', [p.id, p.score]).catch((e) => console.error('[live] score save failed', e));
+    }
+    if (b.over) this.reveal(s);
+    else this.armBuzz(s, slide, b);
+    this.persistState(s);
+    this.broadcast(s);
+  }
+
+  private playerBuzz(s: Live, slide: Slide, p: Participant): PlayerBuzz | null {
+    const b = s.buzz.get(slide.id);
+    if (!b) return null;
+    const mine = b.recs.find((r) => r.pid === p.id);
+    const up = buzzUp(b);
+    const winner = buzzWinner(b);
+    const line = buzzOrder(b).filter((r) => r.status === 'up' || r.status === 'line');
+    const name = (pid?: string) => (pid ? (s.participants.get(pid)?.nickname ?? null) : null);
+    return {
+      me: mine?.status ?? (b.sitOut === p.id ? 'sitout' : 'ready'),
+      round: b.round,
+      pos: mine && up && mine.status === 'line' ? line.indexOf(mine) + 1 : null,
+      ms: mine?.ms ?? null,
+      behind: mine && up && mine !== up ? Math.max(0, mine.ms - up.ms) : null,
+      points: mine?.points ?? 0,
+      up: name(up?.pid),
+      upEndsAt: b.upEndsAt,
+      winner: name(winner),
+      over: b.over,
+      typed: slide.answerBy === 'phone',
+    };
   }
 
   // ---------- Players ----------
@@ -541,6 +702,15 @@ export class LiveManager {
     const slide = s.slides[s.index];
     if (s.phase !== 'open' || !slide || !isInteractive(slide.type)) return 'Voting is closed.';
     if (indexRaw !== s.index) return 'This question has moved on.';
+    if (slide.type === 'buzz') {
+      const b = s.buzz.get(slide.id);
+      if (slide.answerBy !== 'phone' || !b || buzzUp(b)?.pid !== p.id) return 'It’s not your turn.';
+      const said = validateAnswer(slide, valueRaw);
+      if (typeof said !== 'string') return 'Type an answer first.';
+      if (isProfane(said)) return 'Please rephrase your answer.';
+      this.markBuzz(s, isCorrect(slide, said) ? 'right' : 'wrong', p.id, said);
+      return null;
+    }
     if (s.timerEndsAt && Date.now() > s.timerEndsAt + GRACE_MS) return 'Time is up.';
     const value = validateAnswer(slide, valueRaw);
     if (value === null) return 'Invalid answer.';
@@ -582,7 +752,8 @@ export class LiveManager {
   hostView(s: Live): HostView {
     const slide = s.index >= 0 && s.phase !== 'podium' && s.phase !== 'ended' ? s.slides[s.index] : null;
     const answers = slide ? this.answersFor(s, slide.id) : new Map<string, Answer>();
-    const showResult = slide && isInteractive(slide.type) && this.isRevealed(s);
+    const buzz = slide?.type === 'buzz' ? s.buzz.get(slide.id) : undefined;
+    const showResult = slide && isInteractive(slide.type) && slide.type !== 'buzz' && this.isRevealed(s);
     const result = showResult
       ? aggregate(
           slide,
@@ -607,8 +778,20 @@ export class LiveManager {
       participants: [...s.participants.values()]
         .filter((p) => !p.kicked)
         .map((p) => ({ id: p.id, nickname: p.nickname, avatar: p.avatar, connected: p.sockets.size > 0, score: p.score })),
-      answered: answers.size,
+      answered: buzz ? buzz.recs.length : answers.size,
       result,
+      buzz: buzz
+        ? {
+            entries: buzzEntries(buzz, (pid) => {
+              const p = s.participants.get(pid);
+              return p && !p.kicked ? { nickname: p.nickname, avatar: p.avatar, connected: p.sockets.size > 0 } : undefined;
+            }),
+            upEndsAt: buzz.upEndsAt,
+            over: buzz.over,
+            round: buzz.round,
+            canBuzz: [...s.participants.values()].filter((p) => !p.kicked && p.sockets.size > 0 && canBuzz(buzz, p.id)).length,
+          }
+        : null,
       leaderboard:
         s.phase === 'leaderboard' ? this.roundRanking(s).slice(0, 10) : s.phase === 'podium' || s.phase === 'ended' ? ranked.slice(0, 5) : null,
       round: slide && isScored(slide) && this.isRevealed(s) ? this.roundSummary(s, slide) : null,
@@ -631,7 +814,8 @@ export class LiveManager {
   private endSummary(s: Live): EndSummary {
     const people = [...s.participants.values()].filter((p) => !p.kicked);
     const joined = people.length;
-    const interactive = s.slides.filter((sl) => isInteractive(sl.type) && s.visited.has(sl.id));
+    // Buzzer questions end at the first right answer, so shares of the class don't apply to them.
+    const interactive = s.slides.filter((sl) => isInteractive(sl.type) && sl.type !== 'buzz' && s.visited.has(sl.id));
     const rates = interactive.map((sl) => (joined ? Math.min(1, this.answersFor(s, sl.id).size / joined) : 0));
     const quiz = interactive
       .filter((sl) => isScored(sl))
@@ -687,6 +871,7 @@ export class LiveManager {
       const slide = s.slides[i];
       if (!slide || !isScored(slide)) continue;
       if (!s.scored.has(slide.id)) continue;
+      if (slide.type === 'buzz' && !this.answersFor(s, slide.id).has(pid)) continue; // never got a turn: neither helps nor hurts
       if (this.answersFor(s, slide.id).get(pid)?.correct) n++;
       else break;
     }
@@ -720,15 +905,16 @@ export class LiveManager {
       if (!isScored(slide) || !s.visited.has(slide.id)) continue;
       const answers = this.answersFor(s, slide.id);
       const mine = answers.get(p.id);
-      const correctAnswer = slide.type === 'type' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : slide.type === 'rank' ? slide.options.join(' → ') : correctSet(slide).map((i) => slide.options[i] ?? '').join(' + ');
+      if (slide.type === 'buzz' && !mine) continue; // only students who had a turn
+      const correctAnswer = slide.type === 'type' || slide.type === 'buzz' ? (slide.accepted ?? []).filter(Boolean).join(' / ') : slide.type === 'rank' ? slide.options.join(' → ') : correctSet(slide).map((i) => slide.options[i] ?? '').join(' + ');
       let myAnswer: string | null = null;
-      if (mine) myAnswer = typeof mine.value === 'number' ? (slide.options[mine.value] ?? '') : Array.isArray(mine.value) ? mine.value.map((i) => slide.options[i] ?? '').join(slide.type === 'rank' ? ' → ' : ' + ') : String(mine.value);
+      if (mine && mine.value !== '') myAnswer = typeof mine.value === 'number' ? (slide.options[mine.value] ?? '') : Array.isArray(mine.value) ? mine.value.map((i) => slide.options[i] ?? '').join(slide.type === 'rank' ? ' → ' : ' + ') : String(mine.value);
       let fastest = false;
-      if (mine?.correct) {
+      if (mine?.correct && slide.type !== 'buzz') {
         const fastestMs = Math.min(...[...answers.entries()].filter(([pid, a]) => a.correct && !s.participants.get(pid)?.kicked).map(([, a]) => a.ms));
         fastest = mine.ms === fastestMs;
       }
-      out.push({ question: slide.question, correct: mine ? !!mine.correct : null, myAnswer, correctAnswer, explanation: slide.explanation, points: mine?.points ?? 0, ms: mine?.ms ?? null, fastest });
+      out.push({ question: slide.question, correct: mine ? !!mine.correct : null, myAnswer, correctAnswer, explanation: slide.explanation, points: mine?.points ?? 0, ms: slide.type === 'buzz' ? null : (mine?.ms ?? null), fastest, ...(slide.type === 'buzz' && { buzzed: true }) });
     }
     return out;
   }
@@ -771,7 +957,7 @@ export class LiveManager {
       myAnswer: mine ? mine.value : null,
       result:
         slide && revealed && isScored(slide)
-          ? slide.type === 'type'
+          ? slide.type === 'type' || slide.type === 'buzz'
             ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, accepted: (slide.accepted ?? []).filter(Boolean), explanation: slide.explanation }
             : slide.type === 'rank'
               ? { correct: !!mine?.correct, points: mine?.points ?? 0, ms: mine?.ms ?? null, answerText: slide.options.join(' → '), explanation: slide.explanation, fastest: this.isFastest(s, slide, p) }
@@ -792,6 +978,7 @@ export class LiveManager {
           : null,
       recap: s.phase === 'podium' || s.phase === 'ended' ? this.recapFor(s, p) : null,
       confused: s.confused.has(p.id),
+      buzz: slide?.type === 'buzz' ? this.playerBuzz(s, slide, p) : null,
       qa: this.qaList(s)
         .filter((q) => !q.hidden)
         .map((q): QaQuestion => ({
@@ -866,6 +1053,13 @@ export class LiveManager {
       if (!s || !p || p.kicked) return ack?.({ ok: false, error: 'Not in a session.' });
       const err = this.answer(s, p, msg?.index, msg?.value);
       ack?.(err ? { ok: false, error: err } : { ok: true });
+    });
+
+    socket.on('player:buzz', (msg: { index?: unknown; round?: unknown; ms?: unknown } | undefined, ack?: (r: { ok: boolean; error?: string }) => void) => {
+      const s = socket.data.sessionId ? this.sessions.get(socket.data.sessionId) : undefined;
+      const p = s?.participants.get(socket.data.participantId);
+      const err = !s || !p || p.kicked ? 'Not in a session.' : this.buzz(s, p, msg ?? {});
+      if (typeof ack === 'function') ack(err ? { ok: false, error: err } : { ok: true });
     });
 
     const player = () => {

@@ -40,7 +40,7 @@ export function validateAnswer(slide: Slide, raw: unknown): AnswerValue | null {
     const v = raw.map(Number);
     return isPerm(v, slide.options.length) ? v : null;
   }
-  if (slide.type === 'type') {
+  if (slide.type === 'type' || slide.type === 'buzz') {
     if (typeof raw !== 'string') return null;
     const v = raw.replace(/\s+/g, ' ').trim().slice(0, MAX_TEXT_ANSWER);
     return normalizeText(v) ? v : null;
@@ -60,7 +60,7 @@ export function isCorrect(slide: Slide, value: AnswerValue): boolean | null {
   }
   if (slide.type === 'quiz' || slide.type === 'tf' || (slide.type === 'mcq' && typeof slide.correct === 'number')) return value === slide.correct;
   if (slide.type === 'rank' && slide.graded) return Array.isArray(value) && value.every((item, pos) => item === pos);
-  if (slide.type === 'type') {
+  if (slide.type === 'type' || slide.type === 'buzz') {
     const n = normalizeText(String(value));
     return (slide.accepted ?? []).some((a) => normalizeText(a) === n && n !== '');
   }
@@ -70,6 +70,8 @@ export function isCorrect(slide: Slide, value: AnswerValue): boolean | null {
 /** Aggregates all answers to one slide. `hiddenKeys` are typed answers the teacher hid. */
 export function aggregate(slide: Slide, values: AnswerValue[], hiddenKeys: Iterable<string> = [], who: { id: string; nickname: string; avatar: number }[] = []): SlideResult {
   if (slide.type === 'draw') return { kind: 'draw', items: who };
+  // Buzzer results come from the session's own record of who pressed when (see buzzer.ts).
+  if (slide.type === 'buzz') return { kind: 'buzz', entries: [] };
   if (slide.type === 'scale') {
     const max = slide.scaleMax ?? 5;
     const dist = slide.options.map(() => Array.from({ length: max }, () => 0));

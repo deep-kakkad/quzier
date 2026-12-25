@@ -5,6 +5,7 @@ import {
   ArrowDown, ArrowRight, ArrowUp, BarChart3, Ban, Check, CircleCheck, CircleHelp, Flag, Hand, Loader2, Lock, MessageSquare, MonitorPlay, Trophy, X, Zap, type LucideIcon,
 } from 'lucide-react';
 import { connectSocket } from '../lib/socket';
+import BuzzPad, { resetBuzzer } from '../components/BuzzPad';
 import { Avatar, suggestNickname } from '../lib/avatars';
 import { EndCard, LobbyGrid, RevealCards, SketchInput } from '../components/phone';
 import { LiveDot, TwoTone } from '../components/ui';
@@ -95,6 +96,7 @@ export default function Join() {
     setBusy(true);
     setError('');
     sock.current?.disconnect();
+    resetBuzzer();
     const s = connectSocket();
     sock.current = s;
     let joined = false;
@@ -253,7 +255,7 @@ function Live({ view, socket }: { view: PlayerView; socket: Socket | null }) {
               aria-pressed={view.confused}
               className={`chip h-11 whitespace-nowrap px-3.5 text-[14px] transition-colors ${view.confused ? 'bg-ink text-ink-inverse' : 'bg-surface text-ink'}`}
             >
-              <CircleHelp className="h-4 w-4" />{view.confused ? 'Confused' : 'I’m lost'}
+              <CircleHelp className="h-4 w-4" /><span className="max-[359px]:sr-only">{view.confused ? 'Confused' : 'I’m lost'}</span>
             </button>
           )}
           <button
@@ -378,6 +380,7 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
   if (view.phase === 'leaderboard') return <RankCard me={view.me} />;
   if (!slide) return <Center icon={MonitorPlay} title="Look at the screen" />;
   if (!isInteractive(slide.type)) return <Center icon={MonitorPlay} title="Look at the screen" text={slide.question} />;
+  if (slide.type === 'buzz' && view.buzz) return <BuzzPad view={view} socket={socket} />;
 
   const answered = view.myAnswer ?? pending;
 
@@ -547,7 +550,7 @@ function ScorePill({ score }: { score: number }) {
 
 function Shell({ children, nickname, avatar, score, rank, offline, theme, door }: { children: ReactNode; nickname?: string; avatar?: number; score?: number; rank?: number | null; offline?: boolean; theme?: string; /** Before joining: the black front door. */ door?: boolean }) {
   return (
-    <div className={`theme-bg flex min-h-dvh flex-col bg-canvas px-4 text-ink ${door ? 'night' : ''}`} data-slide-theme={theme}>
+    <div className={`theme-bg flex min-h-dvh flex-col overflow-x-clip bg-canvas px-4 text-ink ${door ? 'night' : ''}`} data-slide-theme={theme}>
       <header className="-mx-4 flex h-16 items-center justify-between px-4">
         <Logo className="text-[17px]" mark={26} />
         {nickname && (

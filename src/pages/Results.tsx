@@ -21,6 +21,7 @@ export default function Results() {
 
   const bySlide = new Map(data.slides.map((s) => [s.id, s]));
   const quizQs = data.questions.filter((q) => q.correctPct !== null);
+  const buzzers = data.slides.filter((s) => s.type === 'buzz').length;
   const avgCorrect = quizQs.length ? Math.round(quizQs.reduce((a, q) => a + (q.correctPct ?? 0), 0) / quizQs.length) : null;
 
   return (
@@ -64,7 +65,7 @@ export default function Results() {
                     </div>
                     <div className="flex gap-7">
                       {q.correctPct !== null && <Fact label="Right">{q.correctPct}%</Fact>}
-                      <Fact label="Answers">{q.responses}</Fact>
+                      <Fact label={s.type === 'buzz' ? 'Buzzed' : 'Answers'}>{q.responses}</Fact>
                       {q.avgMs !== null && <Fact label="Average time">{(q.avgMs / 1000).toFixed(1)} s</Fact>}
                     </div>
                   </div>
@@ -103,6 +104,7 @@ export default function Results() {
                     <th className="px-5 py-3 font-semibold">Nickname</th>
                     <th className="px-5 py-3 text-right font-semibold">Score</th>
                     {quizQs.length > 0 && <th className="px-5 py-3 text-right font-semibold">Correct</th>}
+                    {buzzers > 0 && <th className="px-5 py-3 text-right font-semibold">Buzzers won</th>}
                     <th className="px-5 py-3 text-right font-semibold">Answered</th>
                   </tr>
                 </thead>
@@ -113,6 +115,7 @@ export default function Results() {
                       <td className="px-5 py-3 font-medium">{st.nickname}</td>
                       <td className="num px-5 py-3 text-right font-medium">{st.score.toLocaleString()}</td>
                       {quizQs.length > 0 && <td className="num px-5 py-3 text-right text-ink-2">{st.correct} / {quizQs.length}</td>}
+                      {buzzers > 0 && <td className="num px-5 py-3 text-right text-ink-2">{st.buzzWins} / {buzzers}</td>}
                       <td className="num px-5 py-3 text-right text-ink-2">{st.answered} / {data.questions.length}</td>
                     </tr>
                   ))}

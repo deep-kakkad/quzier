@@ -437,3 +437,60 @@ button.answer:active { transform: scale(0.97); }
 .check-draw { stroke-dasharray: 40; stroke-dashoffset: 40; animation: check-draw 0.25s 0.1s ease-out forwards; }
 @keyframes pill-flash { 0% { background: var(--cp-good-fill); color: var(--cp-on-good); transform: scale(1.12) } 100% { transform: scale(1) } }
 .pill-flash { animation: pill-flash 0.9s ease-out; }
+
+/* ---------- Buzzer: photo finish ---------- */
+/* --u is about 1% of the stage's width, held back on short stages so everything still fits. */
+.pf { container-type: size; height: 100%; overflow: hidden; }
+.pf-in { --u: min(1cqw, 1.85cqh); --at: 76%; --side: 20.5%; position: relative; box-sizing: border-box; display: flex; flex-direction: column; height: 100%; padding: calc(3 * var(--u)); }
+.pf-q { flex: none; max-width: 76%; font-family: var(--cp-font-display); font-weight: var(--cp-display-weight); letter-spacing: var(--cp-display-tracking); line-height: 1.04; text-wrap: balance; transition: font-size .5s var(--ease-out-quint); }
+.pf-track { position: relative; flex: 1; min-height: 0; margin-top: calc(1.5 * var(--u)); }
+.pf-probe { position: absolute; width: calc(10 * var(--u)); height: 0; }
+.pf-line { position: absolute; top: 0; bottom: 0; left: var(--at); width: calc(.9 * var(--u)); background: repeating-conic-gradient(var(--cp-ink) 0 25%, transparent 0 50%) 0 0 / calc(.9 * var(--u)) calc(.9 * var(--u)); }
+.pf-wait { position: absolute; right: calc(100% - var(--at) + 2.5 * var(--u)); top: calc(1.2 * var(--u)); font-size: calc(2.6 * var(--u)); color: var(--cp-ink-2); white-space: nowrap; }
+.pf-side { position: absolute; left: calc(var(--at) + 3.5 * var(--u)); right: 0; top: 0; display: grid; gap: calc(.6 * var(--u)); font-size: calc(1.9 * var(--u)); line-height: 1.15; color: var(--cp-ink-2); }
+.pf-side b { font-weight: 300; font-size: calc(11 * var(--u)); line-height: .95; letter-spacing: -.06em; color: var(--cp-ink); }
+.pf-run {
+  --pill: color-mix(in srgb, var(--cp-ink) 8%, var(--cp-canvas)); --streak: color-mix(in srgb, var(--cp-ink) 16%, transparent);
+  position: absolute; right: calc(100% - var(--at)); box-sizing: border-box; display: flex; align-items: center; gap: calc(1.1 * var(--u)); height: calc(5.4 * var(--u)); padding: 0 calc(2.2 * var(--u));
+  border-radius: 99px; background: var(--pill); color: var(--cp-ink); font-size: calc(2.6 * var(--u)); font-weight: 600; letter-spacing: -.02em; white-space: nowrap;
+  transition: transform .7s var(--ease-out-quint), top .6s var(--ease-out-quint), height .5s var(--ease-out-quint), font-size .5s var(--ease-out-quint), background-color .3s, color .3s, opacity .5s;
+}
+@starting-style { .pf-run { transform: translateX(calc(-70 * var(--u))) !important; } }
+.pf-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: 1.25; }
+.pf-run em { flex: none; font-style: normal; font-weight: 500; font-size: .72em; opacity: .7; font-variant-numeric: tabular-nums; letter-spacing: 0; }
+.pf-run::before { content: ""; position: absolute; right: calc(100% + .5 * var(--u)); height: 52%; width: calc(var(--s, 10) * var(--u)); background: repeating-linear-gradient(0deg, var(--streak) 0 calc(.35 * var(--u)), transparent 0 var(--u)); mask: linear-gradient(90deg, transparent, #000); -webkit-mask: linear-gradient(90deg, transparent, #000); }
+.pf-run.is-up { z-index: 2; height: calc(12 * var(--u)); padding: 0 calc(3.6 * var(--u)); background: var(--cp-ink); color: var(--cp-ink-inverse); font-weight: 500; letter-spacing: -.045em; }
+.pf-run.is-up em { font-size: calc(2.5 * var(--u)); }
+.pf-run.is-right { background: var(--cp-good-fill); color: var(--cp-on-good); }
+.pf-run.is-out { background: transparent; box-shadow: inset 0 0 0 calc(.2 * var(--u)) var(--streak); color: var(--cp-ink-2); }
+.pf-run.is-out::before { display: none; }
+.pf-run.is-out .pf-name { text-decoration: line-through; }
+/* The name matters more than what they typed, so the answer is cut first. */
+.pf-run.is-out .pf-name { flex: none; max-width: 62%; }
+.pf-run.is-out em { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: 1; }
+.pf-tick { width: .8em; height: .8em; flex: none; }
+.pf-more { position: absolute; right: calc(100% - var(--at) + 2.5 * var(--u)); line-height: calc(5.4 * var(--u)); font-size: calc(2.2 * var(--u)); color: var(--cp-ink-2); }
+@container (max-width: 600px) {
+  .pf-in { --u: min(1.55cqw, 1.4cqh); --at: 92%; padding: calc(4 * var(--u)); }
+  .pf-q { max-width: none; }
+  .pf-run:not(.is-up) { font-size: calc(2.9 * var(--u)); }
+  .pf-run em, .pf-more, .pf-side { font-size: calc(2.5 * var(--u)); }
+  .pf-side { left: 0; right: calc(100% - var(--at) + 2 * var(--u)); top: auto; bottom: 0; }
+}
+
+/* The phone's buzzer: one big area, with the finish line along its top edge while it is live. */
+.bz {
+  display: flex; flex: 1; min-height: 260px; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 44px 22px 26px;
+  border-radius: 26px; text-align: center; font-size: 17px; font-weight: 500; line-height: 1.3; animation: pop .28s var(--ease-out-quint) both;
+}
+.bz b { max-width: 100%; font-size: 76px; font-weight: 600; line-height: .95; letter-spacing: -.055em; overflow-wrap: anywhere; }
+.bz b.bz-thin { font-size: 120px; font-weight: 300; }
+.bz-type { min-height: 0; flex: none; gap: 12px; padding: 38px 18px 18px; }
+.bz-type b.bz-thin { font-size: 72px; }
+.bz-lit { background: var(--cp-ink) repeating-conic-gradient(var(--cp-ink-inverse) 0 25%, transparent 0 50%) 0 0 / 22px 22px repeat-x; color: var(--cp-ink-inverse); }
+.bz-press { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: transform .12s ease-out; }
+.bz-press:active { transform: scale(.975); }
+.bz-line { background: var(--cp-surface); color: var(--cp-ink); }
+.bz-line span, .bz-grey span { color: var(--cp-ink-2); }
+.bz-good { background: var(--cp-good-fill); color: var(--cp-on-good); }
+.bz-grey { background: color-mix(in srgb, var(--cp-ink) 9%, var(--cp-canvas)); color: var(--cp-ink); }

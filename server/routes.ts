@@ -7,6 +7,7 @@ import { checkPassword, clearCookie, isAuthed, issueCookie, issueSocketToken, re
 import { rank } from './scoring.ts';
 import { MAX_IMPORT_CHARS, aiEnabled, importPlain, importWithAi } from './quizImport.ts';
 import { aggregate } from '../shared/answers.ts';
+import { BUZZ_SECONDS, DEFAULT_BUZZ_SECONDS, buzzEntries, turnOrder, type BuzzState } from '../shared/buzzer.ts';
 import {
   DEFAULT_POINTS,
   DEFAULT_THEME,
@@ -31,7 +32,7 @@ import {
 const cleanTheme = (t: unknown): ThemeId => (THEME_IDS.includes(t as ThemeId) ? (t as ThemeId) : DEFAULT_THEME);
 const themeOf = (row: unknown): ThemeId => cleanTheme((row as { id?: unknown } | null)?.id);
 
-const TYPES: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'quiz', 'tf', 'type', 'draw', 'heading', 'image'];
+const TYPES: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'quiz', 'tf', 'type', 'buzz', 'draw', 'heading', 'image'];
 const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : d == null ? null : String(d));
 const clean = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 const isImageUrl = (u: string) => /^https:\/\/\S+$/.test(u) || /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u);
@@ -48,7 +49,7 @@ export function cleanSlides(input: unknown): Slide[] | null {
     let options = Array.isArray(r.options) ? r.options.map((o) => clean(o, 120)) : [];
     if (type === 'ynm') options = ['Yes', 'No', 'Maybe'];
     else if (type === 'tf') options = ['True', 'False'];
-    else if (type === 'heading' || type === 'image' || type === 'type' || type === 'draw') options = [];
+    else if (type === 'heading' || type === 'image' || type === 'type' || type === 'buzz' || type === 'draw') options = [];
     else if (type === 'scale') options = options.slice(0, 6);
     else options = options.slice(0, 8);
     const slide: Slide = {
@@ -56,7 +57,7 @@ export function cleanSlides(input: unknown): Slide[] | null {
       type,
       question: clean(r.question, 300),
       options,
-      timer: isInteractive(type) && TIMER_CHOICES.includes(Number(r.timer)) ? Number(r.timer) : 0,
+      timer: isInteractive(type) && type !== 'buzz' && TIMER_CHOICES.includes(Number(r.timer)) ? Number(r.timer) : 0,
     };
     if (type === 'heading') slide.body = clean(r.body, 1000);
     if (type === 'quiz' || type === 'tf') {
@@ -76,9 +77,16 @@ export function cleanSlides(input: unknown): Slide[] | null {
     }
     if (type === 'rank' && r.graded === true) slide.graded = true;
     if (isScored(slide) && typeof r.explanation === 'string' && r.explanation.trim()) slide.explanation = clean(r.explanation, 240);
-    if (type === 'type') {
+    if (type === 'type' || type === 'buzz') {
       const acc = Array.isArray(r.accepted) ? r.accepted.map((a) => clean(a, 60)) : [];
       slide.accepted = (acc.length ? acc : ['']).slice(0, 8);
+    }
+    if (type === 'buzz') {
+      if (BUZZ_SECONDS.includes(Number(r.answerTime)) && Number(r.answerTime) !== DEFAULT_BUZZ_SECONDS) slide.answerTime = Number(r.answerTime);
+      if (r.answerBy === 'phone') slide.answerBy = 'phone';
+      if (r.afterWrong === 'again') slide.afterWrong = 'again';
+      if (r.wrongCost === 'half' || r.wrongCost === 'all') slide.wrongCost = r.wrongCost;
+      if (r.winnerSitsOut === true) slide.winnerSitsOut = true;
     }
     if (type === 'scale') {
       slide.scaleMax = Number(r.scaleMax) === 10 ? 10 : 5;
@@ -91,7 +99,7 @@ export function cleanSlides(input: unknown): Slide[] | null {
     }
     if (type === 'mcq' || type === 'ynm' || type === 'quiz' || type === 'tf') slide.chart = r.chart === 'dots' ? 'dots' : 'bars';
     if (isScored(slide)) {
-      slide.speedBonus = r.speedBonus !== false;
+      if (type !== 'buzz') slide.speedBonus = r.speedBonus !== false;
       if (POINT_CHOICES.includes(Number(r.points)) && Number(r.points) !== DEFAULT_POINTS) slide.points = Number(r.points);
     }
     out.push(slide);
@@ -355,7 +363,7 @@ export function apiRouter(db: Db, live: LiveManager) {
   });
 
   r.get('/sessions/:id/results', async (req, res) => {
-    const rows = await db.query<{ id: string; title: string; slides: Slide[]; state: { hiddenText?: Record<string, string[]> } | null; started_at: Date; ended_at: Date | null }>(
+    const rows = await db.query<{ id: string; title: string; slides: Slide[]; state: { hiddenText?: Record<string, string[]>; buzz?: Record<string, BuzzState> } | null; started_at: Date; ended_at: Date | null }>(
       'SELECT id, title, slides, state, started_at, ended_at FROM sessions WHERE id = $1',
       [req.params.id],
     );
@@ -371,7 +379,13 @@ export function apiRouter(db: Db, live: LiveManager) {
       [s.id],
     );
     const hidden = (s.state?.hiddenText ?? {}) as Record<string, string[]>;
-    const questions = s.slides.filter((sl) => isInteractive(sl.type)).map((sl) => {
+    const buzzIds = new Set(s.slides.filter((sl) => sl.type === 'buzz').map((sl) => sl.id));
+    const questions: SessionResults['questions'] = s.slides.filter((sl) => isInteractive(sl.type)).map((sl) => {
+      if (sl.type === 'buzz') {
+        // One right answer ends the question, so a share of right answers would say nothing useful.
+        const entries = buzzEntries(s.state?.buzz?.[sl.id], (pid) => byId.get(pid), turnOrder);
+        return { slideId: sl.id, result: { kind: 'buzz', entries }, responses: entries.length, correctPct: null, avgMs: null };
+      }
       const rs = resp.filter((x) => x.slide_id === sl.id);
       const quiz = isScored(sl);
       return {
@@ -389,8 +403,9 @@ export function apiRouter(db: Db, live: LiveManager) {
         nickname: p.nickname,
         score: p.score,
         rank: p.rank,
-        correct: mine.filter((x) => x.is_correct).length,
-        answered: mine.length,
+        correct: mine.filter((x) => x.is_correct && !buzzIds.has(x.slide_id)).length,
+        buzzWins: mine.filter((x) => x.is_correct && buzzIds.has(x.slide_id)).length,
+        answered: mine.filter((x) => !buzzIds.has(x.slide_id)).length + [...buzzIds].filter((q) => s.state?.buzz?.[q]?.recs.some((x) => x.pid === p.id)).length,
       };
     });
     const qa = await db.query<{ text: string; votes: number; answered: boolean; author: string }>(

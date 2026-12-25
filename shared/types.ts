@@ -8,6 +8,7 @@ export type SlideType =
   | 'quiz' // scored: one correct option, or several with multi ('select all that apply')
   | 'tf' // scored: true / false
   | 'type' // scored: type the answer
+  | 'buzz' // scored: first to buzz answers, the teacher marks it
   | 'draw' // poll: students sketch an answer
   | 'heading' // content: title + text
   | 'image'; // content: image + caption
@@ -63,6 +64,16 @@ export interface Slide {
   speedBonus?: boolean;
   /** Most points a correct answer can earn (default 1000). */
   points?: number;
+  /** Buzzer slides: seconds a student has once it is their turn (default 10). */
+  answerTime?: number;
+  /** Buzzer slides: answered out loud and marked by the teacher (default), or typed and marked by the app. */
+  answerBy?: 'voice' | 'phone';
+  /** Buzzer slides: after a wrong answer, the next in line gets the turn (default) or everyone left buzzes again. */
+  afterWrong?: 'next' | 'again';
+  /** Buzzer slides: how much of the points a wrong answer takes off (default none). */
+  wrongCost?: 'none' | 'half' | 'all';
+  /** Buzzer slides: whoever wins this one can't buzz on the next buzzer slide. */
+  winnerSitsOut?: boolean;
   /** Seconds before voting closes automatically. 0 = no timer. */
   timer: number;
 }
@@ -102,13 +113,14 @@ export const SLIDE_LABELS: Record<SlideType, string> = {
   quiz: 'Quiz',
   tf: 'True / False',
   type: 'Type the answer',
+  buzz: 'Buzzer',
   draw: 'Sketch',
   heading: 'Heading',
   image: 'Image',
 };
 
 export const isInteractive = (t: SlideType) => t !== 'heading' && t !== 'image';
-export const isQuiz = (t: SlideType) => t === 'quiz' || t === 'tf' || t === 'type';
+export const isQuiz = (t: SlideType) => t === 'quiz' || t === 'tf' || t === 'type' || t === 'buzz';
 /** Scored slides: quiz types, plus a multiple-choice poll with a correct answer set ("graded"). */
 export const isScored = (s: { type: SlideType; correct?: number; graded?: boolean }) => isQuiz(s.type) || (s.type === 'mcq' && typeof s.correct === 'number') || (s.type === 'rank' && !!s.graded);
 /** All correct option indexes of a choice slide (empty for polls). */
@@ -140,6 +152,8 @@ export function newSlide(type: SlideType, id: string): Slide {
       return { id, type, question: '', options: ['True', 'False'], correct: 0, timer: 20, chart: 'bars' };
     case 'type':
       return { id, type, question: '', options: [], accepted: [''], timer: 30 };
+    case 'buzz':
+      return { id, type, question: '', options: [], accepted: [''], timer: 0 };
     case 'heading':
       return { id, type, question: '', body: '', options: [], timer: 0 };
     case 'image':
@@ -154,7 +168,23 @@ export function newSlide(type: SlideType, id: string): Slide {
 /** What a student submits: an option index (choice), ratings (scale), an order (rank) or text (type). */
 export type AnswerValue = number | number[] | string;
 
+export type BuzzStatus = 'line' | 'up' | 'right' | 'wrong' | 'skipped';
+
+/** One student on a buzzer question, as the teacher sees them. */
+export interface BuzzEntry {
+  id: string;
+  nickname: string;
+  avatar: number;
+  /** How long after the buzzers lit up they pressed. */
+  ms: number;
+  status: BuzzStatus;
+  points: number;
+  said?: string;
+  connected: boolean;
+}
+
 export type SlideResult =
+  | { kind: 'buzz'; entries: BuzzEntry[] }
   | { kind: 'choice'; counts: number[] }
   | { kind: 'scale'; max: number; averages: (number | null)[]; dist: number[][] }
   | { kind: 'rank'; avgRank: (number | null)[]; order: number[] }
@@ -212,6 +242,8 @@ export interface RecapItem {
   ms: number | null;
   /** This student answered correctly before anyone else. */
   fastest: boolean;
+  /** A buzzer question this student had a turn on. */
+  buzzed?: boolean;
 }
 
 export interface RankEntry {
@@ -282,6 +314,16 @@ export interface HostView {
   leaderboard: RankEntry[] | null;
   round: RoundSummary | null;
   hasQuiz: boolean;
+  /** Buzzer slides only. */
+  buzz: {
+    /** Whoever is up (or won) first, then the line in order, then those who are out. */
+    entries: BuzzEntry[];
+    upEndsAt: number | null;
+    over: 'right' | 'answer' | null;
+    round: number;
+    /** Connected students who can still buzz. */
+    canBuzz: number;
+  } | null;
   /** Students who pressed "I'm confused" on the current slide. */
   confused: number;
   qa: QaQuestion[];
@@ -310,6 +352,29 @@ export interface PlayerView {
   podium: RankEntry[] | null;
   confused: boolean;
   qa: QaQuestion[];
+  /** Buzzer slides only. */
+  buzz: PlayerBuzz | null;
+}
+
+export interface PlayerBuzz {
+  /** 'ready' = can buzz; 'sitout' = won the last one and waits this one out. */
+  me: BuzzStatus | 'ready' | 'sitout';
+  /** Changes when the buzzers light up again. */
+  round: number;
+  /** Place in line, counting whoever is answering as 1st. */
+  pos: number | null;
+  ms: number | null;
+  /** How far behind whoever is answering this student pressed. */
+  behind: number | null;
+  /** Points won or lost on this question. */
+  points: number;
+  /** Who is answering now. */
+  up: string | null;
+  upEndsAt: number | null;
+  winner: string | null;
+  over: 'right' | 'answer' | null;
+  /** Answers are typed on the phone. */
+  typed: boolean;
 }
 
 export interface JoinOk {
@@ -353,6 +418,8 @@ export interface SessionResults {
     score: number;
     rank: number;
     correct: number;
+    /** Buzzer questions won. */
+    buzzWins: number;
     answered: number;
   }[];
   qa: { text: string; votes: number; answered: boolean; author: string }[];

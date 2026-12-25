@@ -7,6 +7,7 @@ import {
 import { connectSocket } from '../lib/socket';
 import { api } from '../lib/api';
 import ResultView from '../components/ResultView';
+import PhotoFinish from '../components/PhotoFinish';
 import QR from '../components/QR';
 import TimerRing from '../components/TimerRing';
 import Logo from '../components/Logo';
@@ -16,7 +17,7 @@ import { optionColor, letter } from '../lib/colors';
 import { burst, stopConfetti } from '../lib/confetti';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { seconds, useCountdown, useCountUp } from '../lib/hooks';
-import { SLIDE_LABELS, correctSet, displayOrder, isInteractive, isQuiz, isScored, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
+import { DEFAULT_POINTS, SLIDE_LABELS, correctSet, displayOrder, isInteractive, isQuiz, isScored, type EndSummary, type HostView, type QaQuestion, type RankEntry, type RoundSummary, type Slide } from '../../shared/types';
 
 const fmtCode = (c: string) => `${c.slice(0, 3)} ${c.slice(3)}`;
 type Act = (action: string, extra?: Record<string, unknown>) => void;
@@ -29,6 +30,8 @@ function primaryFor(view: HostView): { label: string; action: string } {
   const isLast = view.index === view.total - 1;
   const winners = isLast && view.hasQuiz && view.participants.length > 0;
   if (view.phase === 'lobby') return { label: 'Start', action: 'next' };
+  if (view.buzz && view.phase === 'open') return { label: 'Show answer', action: 'reveal' };
+  if (view.buzz && view.phase === 'revealed') return { label: 'Leaderboard', action: 'leaderboard' };
   if (interactive && (view.phase === 'open' || view.phase === 'closed')) return { label: 'Reveal results', action: 'reveal' };
   if (view.phase === 'revealed' && quiz) return { label: 'Who got it right', action: 'correct' };
   if (view.phase === 'correct') return { label: 'Leaderboard', action: 'leaderboard' };
@@ -80,10 +83,17 @@ export default function Present() {
   const act: Act = (action, extra = {}) => sock.current?.emit('host:action', { action, ...extra });
 
   // Keyboard: → / Space / Enter = main action, ← = back, Q = Q&A, Esc closes Q&A.
+  // While someone is answering a buzzer question: R = right, W = wrong, S = skip, and a clicker's → does nothing.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const v = viewRef.current;
       if (!v || v.phase === 'ended' || (e.target as HTMLElement)?.closest('input, textarea, [role=dialog]')) return;
+      const up = v.phase === 'open' ? v.buzz?.entries.find((x) => x.status === 'up') : undefined;
+      if (up && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const verdict = { r: 'buzzRight', w: 'buzzWrong', s: 'buzzSkip' }[e.key.toLowerCase()];
+        if (verdict) return act(verdict, { participantId: up.id });
+      }
+      if (up && (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter')) return;
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') {
         e.preventDefault();
         const p = primaryFor(v);
@@ -141,7 +151,7 @@ export default function Present() {
         data-state={view.phase === 'open' ? 'open' : view.phase === 'revealed' || view.phase === 'correct' ? 'revealed' : undefined}
       >
       <span className="aurora-2 hidden [[data-slide-theme=sorbet]_&]:block [[data-slide-theme=ocean]_&]:block" aria-hidden />
-      <div key={`${view.phase === 'open' || view.phase === 'closed' ? 'slide' : view.phase}-${view.index}`} className="stage-in h-full">
+      <div key={`${view.phase === 'open' || view.phase === 'closed' || (view.buzz && view.phase === 'revealed') ? 'slide' : view.phase}-${view.index}`} className="stage-in h-full">
         {view.phase === 'lobby' && <Lobby view={view} joinUrl={joinUrl} joinHost={joinHost} onKick={(id) => act('kick', { participantId: id })} onReset={(id) => act('resetName', { participantId: id })} />}
         {onSlide && <SlideStage view={view} act={act} />}
         {view.phase === 'correct' && view.round && view.slide && <CorrectBoard round={view.round} slide={view.slide} />}
@@ -310,6 +320,8 @@ function SlideHeading({ slide, right }: { slide: Slide; right?: React.ReactNode 
 function SlideStage({ view, act }: { view: HostView; act: Act }) {
   const slide = view.slide!;
   const left = useCountdown(view.timerEndsAt, view.serverNow);
+
+  if (view.buzz) return <PhotoFinish slide={slide} buzz={view.buzz} serverNow={view.serverNow} />;
 
   if (slide.type === 'heading')
     return (
@@ -581,21 +593,26 @@ function Controls({ view, connected, act, onEnd }: { view: HostView; connected: 
   const primary = primaryFor(view);
   const showNext = primary.action !== 'next' && view.phase !== 'podium' && view.phase !== 'lobby';
   const openQs = view.qa.filter((q) => !q.hidden && !q.answered).length;
+  const onBuzz = view.buzz && (view.phase === 'open' || view.phase === 'revealed') ? view.buzz : null;
+  const up = view.phase === 'open' ? view.buzz?.entries.find((e) => e.status === 'up') : undefined;
 
   // Right padding keeps buttons clear of the "Powered by Netlify" badge (fixed, 201x64, bottom-right) on free hosting.
   return (
     <div className="mx-4 mb-[76px] flex shrink-0 flex-wrap items-center gap-2 rounded-[32px] bg-surface p-2 sm:mb-4 sm:pr-[190px] lg:mx-8">
+      {onBuzz && <p className="w-full truncate px-3 pt-1 text-center text-[15px] text-ink-2 lg:hidden">{buzzLine(onBuzz, slide!)}</p>}
       <button className="btn-ghost max-sm:w-12 max-sm:px-0" onClick={() => act('prev')} disabled={view.phase === 'lobby'}><ArrowLeft className="h-4 w-4" /> <span className="max-sm:sr-only">Back</span></button>
 
       <div className="flex flex-1 items-center justify-center gap-2">
-        {interactive && ['open', 'closed', 'revealed'].includes(view.phase) ? (
+        {onBuzz ? (
+          <span className="mr-2 max-w-[300px] truncate text-[15px] text-ink-2 max-lg:hidden">{buzzLine(onBuzz, slide!)}</span>
+        ) : interactive && ['open', 'closed', 'revealed'].includes(view.phase) ? (
           <span className="mr-2 flex items-baseline gap-1.5" aria-live="polite">
             <span className="figure text-[34px]">{view.answered}</span><span className="num text-[15px] whitespace-nowrap text-ink-2">of {connected}<span className="max-sm:sr-only"> answered</span></span>
           </span>
         ) : (
           <span className="mr-2 flex items-baseline gap-1.5"><span className="figure text-[34px]">{connected}</span><span className="text-[15px] text-ink-2">connected</span></span>
         )}
-        {interactive && view.phase === 'open' && <button className="btn-ghost max-sm:w-12 max-sm:px-0" onClick={() => act('close')}><Lock className="h-4 w-4" /> <span className="max-sm:sr-only">Close voting</span></button>}
+        {interactive && !view.buzz && view.phase === 'open' && <button className="btn-ghost max-sm:w-12 max-sm:px-0" onClick={() => act('close')}><Lock className="h-4 w-4" /> <span className="max-sm:sr-only">Close voting</span></button>}
         {(view.phase === 'leaderboard' || view.phase === 'correct') && <button className="btn-ghost" onClick={() => act('results')}><span><span className="max-sm:hidden">Back to results</span><span className="sm:hidden">Results</span></span></button>}
         {view.confused > 0 && view.phase !== 'lobby' && (
           <span className="chip h-12 bg-warn-soft px-4 text-[15px] text-warn" aria-live="polite"><CircleHelp className="h-4 w-4" /><span className="num">{view.confused}</span> confused</span>
@@ -606,8 +623,28 @@ function Controls({ view, connected, act, onEnd }: { view: HostView; connected: 
       </div>
 
       <button className="btn-ghost max-sm:w-12 max-sm:px-0" onClick={onEnd}><Power className="h-4 w-4" /> <span className="max-sm:sr-only">End</span></button>
-      {showNext && <button className="btn-ghost" onClick={() => act('next')}>{nextLabel} <ArrowRight className="h-4 w-4" /></button>}
-      <button className="btn-primary px-5 max-sm:flex-1" onClick={() => act(primary.action)}>{primary.label} <ChevronRight className="h-4 w-4" /></button>
+      {showNext && !up && <button className="btn-ghost" onClick={() => act('next')}>{nextLabel} <ArrowRight className="h-4 w-4" /></button>}
+      {up ? (
+        <div className="flex gap-2 max-sm:w-full">
+          <button className="btn-ghost max-sm:flex-1" title="Skip (S)" onClick={() => act('buzzSkip', { participantId: up.id })}>Skip</button>
+          <button className="btn-primary max-sm:flex-1" title="Wrong (W)" onClick={() => act('buzzWrong', { participantId: up.id })}><X className="h-4 w-4" strokeWidth={2.75} /> Wrong</button>
+          <button className="btn-done max-sm:flex-1" title="Right (R)" onClick={() => act('buzzRight', { participantId: up.id })}><Check className="h-4 w-4" strokeWidth={2.75} /> Right</button>
+        </div>
+      ) : (
+        <button className="btn-primary px-5 max-sm:flex-1" onClick={() => act(primary.action)}>{primary.label} <ChevronRight className="h-4 w-4" /></button>
+      )}
     </div>
   );
+}
+
+/** One line in the control bar saying where a buzzer question stands. */
+function buzzLine(b: NonNullable<HostView['buzz']>, slide: Slide): string {
+  const front = b.entries[0];
+  if (b.over === 'right' && front) return `${front.nickname} gets ${(slide.points ?? DEFAULT_POINTS).toLocaleString()} points`;
+  if (b.over) return 'Nobody got it';
+  if (front?.status !== 'up') return b.entries.length && b.canBuzz === 0 ? 'Everyone has had a go' : 'Waiting for a buzz';
+  if (!front.connected) return `${front.nickname}’s phone lost connection`;
+  if (slide.afterWrong === 'again') return 'If it’s wrong, the rest buzz again';
+  const next = b.entries.find((e) => e.status === 'line');
+  return next ? `Next in line: ${next.nickname}` : 'Nobody else in line yet';
 }

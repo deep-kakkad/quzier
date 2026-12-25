@@ -291,7 +291,7 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
               <li key={i} className="rounded-3xl bg-surface p-5">
                 <p className="text-[18px] font-semibold leading-snug tracking-[-0.01em]">{r.question}</p>
                 <p className="t-footnote mt-1.5">
-                  {r.myAnswer ? <>You said <span className="text-bad">{r.myAnswer}</span> · </> : 'No answer · '}
+                  {r.myAnswer ? <>You said <span className="text-bad">{r.myAnswer}</span> · </> : r.buzzed ? 'You buzzed · ' : 'No answer · '}
                   Answer <span className="font-medium text-good">{r.correctAnswer}</span>
                 </p>
                 {r.explanation && <p className="t-body mt-2 text-ink-2">{r.explanation}</p>}

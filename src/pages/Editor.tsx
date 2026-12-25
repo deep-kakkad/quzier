@@ -10,6 +10,7 @@ import ThemePicker from '../components/ThemePicker';
 import SharePanel from '../components/SharePanel';
 import { Menu } from '../components/ui';
 import ImportDialog from '../components/ImportDialog';
+import { BUZZ_SECONDS, buzzSeconds } from '../../shared/buzzer';
 import { correctSet, displayOrder, isMulti,
   DEFAULT_POINTS,
   MAX_IMAGE_CHARS,
@@ -26,7 +27,7 @@ import { correctSet, displayOrder, isMulti,
   type SlideType,
 } from '../../shared/types';
 
-const TYPE_ORDER: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'draw', 'quiz', 'tf', 'type', 'heading', 'image'];
+const TYPE_ORDER: SlideType[] = ['mcq', 'ynm', 'scale', 'rank', 'draw', 'quiz', 'tf', 'type', 'buzz', 'heading', 'image'];
 const TYPE_HINT: Record<SlideType, string> = {
   mcq: 'Pick one option',
   ynm: 'Quick opinion',
@@ -35,13 +36,14 @@ const TYPE_HINT: Record<SlideType, string> = {
   quiz: 'One or more correct answers',
   tf: 'True or false',
   type: 'Students type it',
+  buzz: 'First to buzz answers',
   draw: 'Students sketch it',
   heading: 'Title and text',
   image: 'Picture with caption',
 };
 const GROUPS: { name: string; types: SlideType[] }[] = [
   { name: 'Polls', types: ['mcq', 'ynm', 'scale', 'rank', 'draw'] },
-  { name: 'Quiz · scored', types: ['quiz', 'tf', 'type'] },
+  { name: 'Quiz · scored', types: ['quiz', 'tf', 'type', 'buzz'] },
   { name: 'Content', types: ['heading', 'image'] },
 ];
 const LIST_TYPES: SlideType[] = ['mcq', 'quiz', 'rank', 'scale'];
@@ -57,14 +59,15 @@ function changeType(s: Slide, type: SlideType): Slide {
     ...base,
     question: s.question,
     options,
-    timer: isQuiz(type) && !isQuiz(s.type) ? base.timer : isInteractive(type) ? s.timer : 0,
+    ...(base.accepted && s.accepted?.some((a) => a.trim()) && { accepted: s.accepted }),
+    timer: type === 'buzz' ? 0 : isQuiz(type) && (!isQuiz(s.type) || s.type === 'buzz') ? base.timer : isInteractive(type) ? s.timer : 0,
     correct: type === 'quiz' || type === 'tf' ? Math.min(s.correct ?? 0, options.length - 1) : type === 'mcq' && typeof s.correct === 'number' ? Math.min(s.correct, options.length - 1) : undefined,
     multi: type === 'quiz' && s.multi ? true : undefined,
     graded: type === 'rank' && s.graded ? true : undefined,
     corrects: type === 'quiz' && s.multi ? (s.corrects ?? []).filter((c) => c < options.length) : undefined,
     chart: base.chart ? (s.chart ?? base.chart) : undefined,
     points: s.points,
-    speedBonus: isQuiz(type) ? (s.speedBonus ?? true) : type === 'mcq' || type === 'rank' ? s.speedBonus : undefined,
+    speedBonus: type === 'buzz' ? undefined : isQuiz(type) ? (s.speedBonus ?? true) : type === 'mcq' || type === 'rank' ? s.speedBonus : undefined,
   };
 }
 
@@ -76,7 +79,7 @@ function problems(s: Slide): string[] {
   if ((s.type === 'mcq' || s.type === 'quiz' || s.type === 'rank') && filled < 2) out.push(`Add at least 2 ${s.type === 'rank' ? 'items' : 'options'}`);
   if (s.type === 'scale' && filled < 1) out.push('Add a statement to rate');
   if (LIST_TYPES.includes(s.type) && s.options.some((o) => !o.trim())) out.push('Fill in or remove empty lines');
-  if (s.type === 'type' && !(s.accepted ?? []).some((a) => a.trim())) out.push('Add the correct answer');
+  if ((s.type === 'type' || (s.type === 'buzz' && s.answerBy === 'phone')) && !(s.accepted ?? []).some((a) => a.trim())) out.push('Add the correct answer');
   if (isMulti(s) && !(s.corrects ?? []).length) out.push('Tick at least one correct answer');
   if (s.type === 'image' && !s.imageUrl) out.push('Add an image');
   return out;
@@ -348,7 +351,7 @@ export default function Editor() {
               <div className="mt-5 flex items-center justify-between gap-3 px-1">
                 <div className="flex gap-4 whitespace-nowrap sm:gap-8">
                   <Fact label="Slide">{selIdx + 1} of {slides.length}</Fact>
-                  {isInteractive(slide.type) && <Fact label="Time">{slide.timer ? `${slide.timer} s` : 'No limit'}</Fact>}
+                  {isInteractive(slide.type) && <Fact label="Time">{slide.type === 'buzz' ? `${buzzSeconds(slide)} s to answer` : slide.timer ? `${slide.timer} s` : 'No limit'}</Fact>}
                   {isScored(slide) && <Fact label="Points">{(slide.points ?? DEFAULT_POINTS).toLocaleString()}</Fact>}
                 </div>
                 <div className="flex gap-1 sm:gap-2">
@@ -529,6 +532,8 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
         </Section>
       )}
 
+      {slide.type === 'buzz' && <BuzzOptions slide={slide} setSlide={setSlide} />}
+
       {slide.type === 'ynm' && (
         <Section>
           <p className="t-footnote">Students answer Yes, No or Maybe.</p>
@@ -550,7 +555,7 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
         </Section>
       )}
 
-      {isInteractive(slide.type) && (
+      {isInteractive(slide.type) && slide.type !== 'buzz' && (
         <Section title="Presentation">
           {isChoice(slide.type) && (
             <Field label="Results chart">
@@ -601,6 +606,64 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
         </Section>
       )}
     </aside>
+  );
+}
+
+/** Buzzer questions: the answer, and the rules for this one question. */
+function BuzzOptions({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Slide>) => void }) {
+  const typed = slide.answerBy === 'phone';
+  return (
+    <>
+      <Section>
+        {typed ? (
+          <>
+            <ListEditor label="Accepted answers" items={slide.accepted ?? ['']} min={1} max={8}
+              placeholder={(i) => (i === 0 ? 'Correct answer' : 'Another accepted spelling')} onChange={(accepted) => setSlide({ accepted })} />
+            <p className="text-[12px] leading-snug text-ink-3">Capitals, accents, spaces and punctuation are ignored when matching.</p>
+          </>
+        ) : (
+          <Field label="Answer" htmlFor="buzz-answer" hint="Stays hidden until someone gets it right or you show it.">
+            <input id="buzz-answer" className="input" maxLength={60} placeholder="Correct answer" value={slide.accepted?.[0] ?? ''}
+              onChange={(e) => setSlide({ accepted: [e.target.value, ...(slide.accepted ?? []).slice(1)] })} />
+          </Field>
+        )}
+      </Section>
+      <Section title="Buzzer rules">
+        <Row title="Points" text="For the first right answer">
+          <Stepper label="Points" value={slide.points ?? DEFAULT_POINTS} steps={POINT_CHOICES} format={(v) => v.toLocaleString()} onChange={(points) => setSlide({ points: points === DEFAULT_POINTS ? undefined : points })} />
+        </Row>
+        <Row title="Time to answer" text={typed ? 'Starts on their turn' : 'Starts on their turn. You still decide'}>
+          <Stepper label="Time to answer" value={buzzSeconds(slide)} steps={BUZZ_SECONDS} format={(v) => `${v} s`} onChange={(answerTime) => setSlide({ answerTime })} />
+        </Row>
+        <Field label="How they answer" hint={typed ? 'Typed on their phone and marked for you. No answer in time counts as wrong.' : 'You mark it right or wrong from your screen.'}>
+          <Segmented label="How they answer" value={slide.answerBy ?? 'voice'} onChange={(answerBy) => setSlide({ answerBy })}
+            options={[{ value: 'voice', label: 'Out loud' }, { value: 'phone', label: 'On phone' }]} />
+        </Field>
+        <Field label="After a wrong answer" hint={slide.afterWrong === 'again' ? 'The line is cleared and everyone else buzzes again.' : 'The turn passes down the line.'}>
+          <Segmented label="After a wrong answer" value={slide.afterWrong ?? 'next'} onChange={(afterWrong) => setSlide({ afterWrong })}
+            options={[{ value: 'next', label: 'Next in line' }, { value: 'again', label: 'Buzz again' }]} />
+        </Field>
+        <Field label="A wrong answer costs" hint={slide.wrongCost === 'half' || slide.wrongCost === 'all' ? `Takes ${((slide.points ?? DEFAULT_POINTS) / (slide.wrongCost === 'half' ? 2 : 1)).toLocaleString()} off their score, which can go below zero.` : undefined}>
+          <Segmented label="A wrong answer costs" value={slide.wrongCost ?? 'none'} onChange={(wrongCost) => setSlide({ wrongCost })}
+            options={[{ value: 'none', label: 'Nothing' }, { value: 'half', label: 'Half' }, { value: 'all', label: 'All points' }]} />
+        </Field>
+        <Row title="Winner sits out the next one" text="Gives others a chance on the next buzzer question">
+          <Switch label="Winner sits out the next one" checked={!!slide.winnerSitsOut} onChange={(on) => setSlide({ winnerSitsOut: on || undefined })} />
+        </Row>
+      </Section>
+    </>
+  );
+}
+
+function Row({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <p className="text-[15px] font-semibold">{title}</p>
+        <p className="mt-0.5 text-[13px] leading-snug text-ink-2">{text}</p>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -716,9 +779,15 @@ function SlidePreview({ slide }: { slide: Slide }) {
   const Icon = SLIDE_ICONS[slide.type];
   return (
     <>
-      <p className="eyebrow mb-3 flex items-center gap-1.5"><Icon className="h-3 w-3" /> {isScored(slide) ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
+      <p className="eyebrow mb-3 flex items-center gap-1.5"><Icon className="h-3 w-3" /> {isScored(slide) && slide.type !== 'buzz' ? 'Quiz' : SLIDE_LABELS[slide.type]}</p>
       <h2 className="t-hero mb-6 text-[clamp(1.25rem,2.8vw,2.25rem)] leading-[1.12] text-balance">{slide.question || <span className="text-ink-3">Your question</span>}</h2>
-      {slide.type === 'type' || slide.type === 'draw' ? (
+      {slide.type === 'buzz' ? (
+        <div className="relative flex h-24 items-center sm:h-32">
+          <span className="text-[clamp(.9rem,1.7vw,1.35rem)] text-ink-2">Buzzers are on. Who gets here first?</span>
+          <span className="ml-auto h-full w-3" style={{ background: 'repeating-conic-gradient(var(--cp-ink) 0 25%, transparent 0 50%) 0 0 / 12px 12px' }} aria-hidden />
+          <span className="w-[14%]" aria-hidden />
+        </div>
+      ) : slide.type === 'type' || slide.type === 'draw' ? (
         <div className="rounded-2xl bg-ink/[0.05] p-6 text-center text-ink-2">
           {slide.type === 'draw' ? 'Students sketch their answer on their phone' : 'Students type their answer on their phone'}
         </div>
@@ -752,12 +821,13 @@ function SlidePreview({ slide }: { slide: Slide }) {
 /** Filmstrip thumbnail: enough to recognise the slide, drawn with CSS rather than scaled HTML. */
 function SlideMini({ slide }: { slide: Slide }) {
   const Icon = SLIDE_ICONS[slide.type];
-  const rows = slide.type === 'image' || slide.type === 'draw' ? 0 : slide.type === 'type' ? 1 : Math.min(slide.options.length, 4);
+  const rows = slide.type === 'image' || slide.type === 'draw' || slide.type === 'buzz' ? 0 : slide.type === 'type' ? 1 : Math.min(slide.options.length, 4);
   return (
     <span className="flex h-full flex-col p-2.5">
       <span className="flex items-center gap-1 text-[9px] font-semibold text-ink-2"><Icon className="h-2.5 w-2.5" />{SLIDE_LABELS[slide.type]}</span>
       <span className="mt-1 line-clamp-2 text-[12px] leading-tight font-semibold tracking-[-0.02em] text-ink">{slide.question || <span className="text-ink-3">Untitled</span>}</span>
       <span className="mt-auto flex flex-col gap-[3px]">
+        {slide.type === 'buzz' && <span className="h-2 w-full" style={{ background: 'repeating-conic-gradient(var(--cp-ink) 0 25%, transparent 0 50%) 0 0 / 8px 8px' }} />}
         {(slide.type === 'image' || slide.type === 'draw') && <span className="h-6 w-full rounded-sm bg-surface-3" />}
         {Array.from({ length: rows }, (_, i) => (
           <span key={i} className="flex items-center gap-1">

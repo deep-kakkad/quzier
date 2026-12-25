@@ -3,6 +3,7 @@ import { Check, EyeOff, RotateCcw, X } from 'lucide-react';
 import { Avatar } from '../lib/avatars';
 import BarChart from './BarChart';
 import DotsChart from './DotsChart';
+import { buzzTime, signed } from './PhotoFinish';
 import { optionTint } from '../lib/colors';
 import { correctSet, isQuiz, isScored, type Slide, type SlideResult } from '../../shared/types';
 
@@ -19,6 +20,28 @@ interface Props {
 export default function ResultView({ slide, result, size = 'md', onToggleText, sketchUrl }: Props) {
   const xl = size === 'xl';
   if (result.kind === 'draw') return <SketchMosaic items={result.items} xl={xl} url={sketchUrl ?? (() => '')} />;
+  if (result.kind === 'buzz') {
+    const answer = (slide.accepted ?? []).filter((a) => a.trim());
+    return (
+      <div>
+        {answer.length > 0 && <p className="mb-4 text-[14px] text-ink-2">Answer <span className="ml-1 inline-flex rounded-full bg-good-fill px-3 py-0.5 font-semibold text-on-good">{answer.join(' / ')}</span></p>}
+        {result.entries.length === 0 && <p className="text-[15px] text-ink-2">Nobody buzzed.</p>}
+        <ol className="space-y-2">
+          {result.entries.map((e, i) => (
+            <li key={e.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-[22px] bg-surface-2 px-4 py-1.5 text-[15px]">
+              <span className="num w-5 text-ink-3">{i + 1}</span>
+              <Avatar id={e.avatar} size={26} />
+              <span className="min-w-0 flex-1 truncate font-semibold">{e.nickname}{e.said && <span className="ml-2 font-normal text-ink-2">“{e.said}”</span>}</span>
+              <span className="num text-ink-2">{buzzTime(e.ms)}</span>
+              <span className={`num inline-flex h-7 items-center gap-1 rounded-full px-3 text-[13px] font-semibold ${e.status === 'right' ? 'bg-good-fill text-on-good' : 'bg-ink/[0.07] text-ink-2'}`}>
+                {e.status === 'right' ? <><Check className="h-3.5 w-3.5" strokeWidth={3} /> {signed(e.points)}</> : e.status === 'wrong' ? `Wrong${e.points ? `, ${signed(e.points)}` : ''}` : e.status === 'skipped' ? 'Skipped' : 'No turn'}
+              </span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    );
+  }
   if (result.kind === 'choice') {
     const correct = isScored(slide) ? correctSet(slide) : undefined;
     return slide.chart === 'dots' ? (
