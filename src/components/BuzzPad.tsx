@@ -105,8 +105,8 @@ export default function BuzzPad({ view, socket }: { view: PlayerView; socket: So
   } else {
     body = (
       <button type="button" className="bz bz-lit bz-press" onPointerDown={press} onClick={press} disabled={!socket}>
-        <b>Buzz</b>
-        <span>Tap anywhere here</span>
+        <span className="bz-dome"><b>Buzz</b></span>
+        <span>Buzz only if you know the answer</span>
       </button>
     );
     hint = b.up ? `${b.up} is answering. You can still get in line.` : 'First to buzz answers first';

@@ -489,7 +489,17 @@ button.answer:active { transform: scale(0.97); }
 .bz-type b.bz-thin { font-size: 72px; }
 .bz-lit { background: var(--cp-ink) repeating-conic-gradient(var(--cp-ink-inverse) 0 25%, transparent 0 50%) 0 0 / 22px 22px repeat-x; color: var(--cp-ink-inverse); }
 .bz-press { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: transform .12s ease-out; }
-.bz-press:active { transform: scale(.975); }
+/* A real red buzzer: a dome on a dark base that sinks when pressed. The whole card still counts as a press. */
+.bz-press { gap: 26px; }
+.bz-dome {
+  --d: clamp(150px, 30dvh, 224px); --lift: 14px;
+  display: grid; place-items: center; flex: none; width: var(--d); height: var(--d); margin-bottom: var(--lift); border-radius: 50%; color: #fff;
+  background: radial-gradient(circle at 50% 22%, #ff6a5c 0, #e5261f 46%, #c81914 100%);
+  box-shadow: inset 0 3px 0 rgb(255 255 255 / .35), 0 var(--lift) 0 #8d0f0b, 0 var(--lift) 0 11px #3a3b38, 0 calc(var(--lift) + 5px) 0 11px #232422;
+  transition: transform .09s ease-out, box-shadow .09s ease-out;
+}
+.bz .bz-dome b { font-size: calc(var(--d) * .29); }
+.bz-press:active .bz-dome { --lift: 4px; transform: translateY(10px); margin-bottom: 14px; }
 .bz-line { background: var(--cp-surface); color: var(--cp-ink); }
 .bz-line span, .bz-grey span { color: var(--cp-ink-2); }
 .bz-good { background: var(--cp-good-fill); color: var(--cp-on-good); }
