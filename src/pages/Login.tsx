@@ -34,7 +34,7 @@ export default function Login() {
         <p className="t-body mt-4 text-ink-2">Sign in to open your presentations.</p>
         <form onSubmit={submit} className="mt-8 space-y-3">
           <input
-            id="pw" type="password" className="input h-14 rounded-full px-6 text-[17px]" autoFocus autoComplete="current-password" aria-label="Password" placeholder="Password"
+            id="pw" type="password" className="input h-14 rounded-ctl px-6 text-[17px]" autoFocus autoComplete="current-password" aria-label="Password" placeholder="Password"
             value={password} onChange={(e) => setPassword(e.target.value)}
           />
           {error && <p className="text-[13px] text-bad">{error}</p>}

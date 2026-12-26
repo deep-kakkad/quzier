@@ -168,7 +168,7 @@ export default function Dashboard() {
               {folders.map((f) => (
                 <FolderButton key={f.id} active={current === f.id} onClick={() => setCurrent(f.id)} label={f.name} n={count(f.id)} icon={<FolderIcon className="h-4 w-4" />} />
               ))}
-              <button className="flex h-11 shrink-0 items-center gap-2.5 rounded-full px-4 text-[15px] font-semibold text-ink-2 transition-colors hover:bg-ink/[0.06] hover:text-ink" onClick={newFolder}>
+              <button className="flex h-11 shrink-0 items-center gap-2.5 rounded-ctl px-4 text-[15px] font-semibold text-ink-2 transition-colors hover:bg-ink/[0.06] hover:text-ink" onClick={newFolder}>
                 <Plus className="h-4 w-4" /> New folder
               </button>
             </div>
@@ -287,7 +287,7 @@ function FolderButton({ active, onClick, label, n, icon }: { active: boolean; on
     <button
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
-      className={`flex h-11 shrink-0 items-center gap-2.5 rounded-full px-4 text-left text-[15px] transition-colors ${
+      className={`flex h-11 shrink-0 items-center gap-2.5 rounded-ctl px-4 text-left text-[15px] transition-colors ${
         active ? 'bg-surface font-semibold text-ink' : 'font-medium text-ink-2 hover:bg-ink/[0.06] hover:text-ink'
       }`}
     >

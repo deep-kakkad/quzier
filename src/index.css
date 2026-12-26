@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "@fontsource-variable/urbanist";
+@import "@fontsource-variable/instrument-sans";
 @import "@fontsource-variable/geist-mono";
 @import "@fontsource-variable/fraunces";
 @import "@fontsource-variable/caveat";
@@ -7,7 +7,8 @@
 /* ------------------------------------------------------------------
    DeepMeter design system
    Black, white and one lime. White cards sit on pale grey with no
-   borders and no shadow; every control is a pill. Black is the main
+   borders and no shadow. Corners are small and tidy: 8px on cards and
+   controls, less on anything smaller, and people are little squares. Black is the main
    action. Lime means one thing: done, right, or made by AI. Pastels
    live only on answer options and avatars.
 ------------------------------------------------------------------- */
@@ -42,7 +43,7 @@
   --cp-shadow-card: 0 0 #0000;
   --cp-shadow-float: 0 18px 40px -18px rgb(17 17 17 / 0.22);
   --cp-shadow-pop: 0 30px 70px -20px rgb(17 17 17 / 0.34), 0 2px 8px rgb(17 17 17 / 0.05);
-  --cp-font-display: "Urbanist Variable", ui-sans-serif, system-ui, sans-serif;
+  --cp-font-display: "Instrument Sans Variable", ui-sans-serif, system-ui, sans-serif;
   --cp-display-weight: 500;
   --cp-display-tracking: -0.04em;
   /* Option colours: bright pastels with black letters. Lime is left out on purpose, it means "right". */
@@ -114,7 +115,10 @@
 }
 
 @theme inline {
-  --font-sans: "Urbanist Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  /* Corners. "ctl" is buttons, chips and inputs on their own row. */
+  --radius-ctl: 8px; --radius-4xl: 8px; --radius-3xl: 8px; --radius-2xl: 6px; --radius-xl: 6px; --radius-lg: 4px; --radius-md: 3px; --radius-sm: 2px;
+
+  --font-sans: "Instrument Sans Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "Geist Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
 
   --color-canvas: var(--cp-canvas);
@@ -161,7 +165,7 @@ body {
 button:not(:disabled), [role="button"] { cursor: pointer; }
 
 /* ---------- Type scale ---------- */
-@utility t-display { @apply text-[clamp(2.75rem,6vw,4.5rem)] leading-[1.02]; font-family: var(--cp-font-display); font-weight: var(--cp-display-weight); letter-spacing: var(--cp-display-tracking); }
+@utility t-display { @apply text-[clamp(2.6rem,5.4vw,4.1rem)] leading-[1.02]; font-family: var(--cp-font-display); font-weight: var(--cp-display-weight); letter-spacing: var(--cp-display-tracking); }
 @utility t-hero { @apply leading-[1.02]; font-family: var(--cp-font-display); font-weight: var(--cp-display-weight); letter-spacing: var(--cp-display-tracking); }
 @utility t-title { @apply text-[34px] font-medium leading-[1.08] tracking-[-0.035em]; }
 @utility t-title2 { @apply text-[24px] font-semibold leading-[1.15] tracking-[-0.025em]; }
@@ -177,16 +181,16 @@ button:not(:disabled), [role="button"] { cursor: pointer; }
 .two-tone > span { display: block; }
 .two-tone > span + span { color: var(--cp-ink-3); }
 
-/* ---------- Controls: everything is a pill, 48px tall by default ---------- */
+/* ---------- Controls: 48px tall by default ---------- */
 @utility btn {
-  @apply inline-flex h-12 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-5 text-[15px] font-semibold
+  @apply inline-flex h-12 shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-ctl px-5 text-[15px] font-semibold
     transition-[background-color,color,transform,opacity] duration-200 ease-out
     active:scale-[0.97] disabled:pointer-events-none disabled:opacity-35;
 }
 @utility btn-primary { @apply btn bg-ink text-ink-inverse hover:opacity-85; }
-/* White pill, for use on the grey canvas. */
+/* White, for use on the grey canvas. */
 @utility btn-secondary { @apply btn bg-surface text-ink hover:bg-surface-3; }
-/* Pale grey pill: a tint, so it reads on white and on grey alike. */
+/* Pale grey: a tint, so it reads on white and on grey alike. */
 @utility btn-ghost { @apply btn bg-ink/[0.06] text-ink hover:bg-ink/[0.11]; }
 @utility btn-danger { @apply btn bg-ink/[0.06] text-ink hover:bg-bad-soft hover:text-bad; }
 /* Finished: lime with a tick. */
@@ -194,15 +198,15 @@ button:not(:disabled), [role="button"] { cursor: pointer; }
 @utility btn-sm { @apply h-9 gap-1.5 px-3.5 text-[14px]; }
 @utility btn-lg { @apply h-14 px-7 text-[17px]; }
 @utility btn-icon { @apply w-12 px-0; }
-/* Round grey icon button. */
+/* Grey icon button. */
 @utility icon-btn {
-  @apply grid h-10 w-10 shrink-0 place-items-center rounded-full bg-ink/[0.06] text-ink transition-[background-color,color,transform,opacity] duration-200
+  @apply grid h-10 w-10 shrink-0 place-items-center rounded-ctl bg-ink/[0.06] text-ink transition-[background-color,color,transform,opacity] duration-200
     hover:bg-ink/[0.12] active:scale-[0.94] disabled:pointer-events-none disabled:opacity-30;
 }
 @utility icon-btn-sm { @apply h-8 w-8; }
 /* Tap-on chip: grey when off, black when on. */
 @utility pick {
-  @apply inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/[0.06] px-3.5 text-[14px] font-semibold text-ink
+  @apply inline-flex h-9 select-none items-center gap-1.5 whitespace-nowrap rounded-ctl bg-ink/[0.06] px-3.5 text-[14px] font-semibold text-ink
     transition-[background-color,color,transform] duration-200 hover:bg-ink/[0.11] active:scale-[0.97] disabled:opacity-40;
 }
 .pick[aria-checked="true"], .pick[aria-pressed="true"] { background: var(--cp-ink); color: var(--cp-ink-inverse); }
@@ -213,9 +217,9 @@ button:not(:disabled), [role="button"] { cursor: pointer; }
     focus:ring-ink focus:outline-none;
 }
 textarea.input { @apply h-auto py-3; }
-/* Correct-answer mark: an empty grey circle that turns lime with a tick. */
+/* Correct-answer mark: an empty grey box that turns lime with a tick. */
 .mark {
-  appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border-radius: 99px; cursor: pointer;
+  appearance: none; flex: none; width: 24px; height: 24px; margin: 0; border-radius: 4px; cursor: pointer;
   background: color-mix(in srgb, var(--cp-ink) 10%, transparent) center / 14px no-repeat; transition: background-color 0.2s, transform 0.2s var(--ease-spring);
 }
 .mark:checked {
@@ -225,7 +229,7 @@ textarea.input { @apply h-auto py-3; }
 @utility card { @apply rounded-3xl bg-surface shadow-card; }
 @utility hairline { @apply border-line; }
 @utility label { @apply mb-1.5 block text-[13px] font-medium text-ink-2; }
-@utility chip { @apply inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold; }
+@utility chip { @apply inline-flex h-7 items-center gap-1.5 rounded-ctl px-3 text-[13px] font-semibold; }
 
 /* ---------- Motion ---------- */
 @keyframes pop { from { transform: scale(0.96); opacity: 0 } to { transform: scale(1); opacity: 1 } }
@@ -428,8 +432,8 @@ button:not(:disabled), [role="button"]:not([aria-disabled="true"]), a[href], lab
 @keyframes tick { 0% { transform: scale(1) } 30% { transform: scale(1.12) } 100% { transform: scale(1) } }
 .tick { animation: tick 0.3s ease-out; }
 
-/* ---------- Phone answer cards: flat, round, and they press in ---------- */
-.answer { background: var(--cp-surface); border-radius: 24px; box-shadow: var(--cp-shadow-card); transition: transform 0.15s ease-out, background-color 0.2s; }
+/* ---------- Phone answer cards: flat, and they press in ---------- */
+.answer { background: var(--cp-surface); border-radius: 8px; box-shadow: var(--cp-shadow-card); transition: transform 0.15s ease-out, background-color 0.2s; }
 button.answer:active { transform: scale(0.97); }
 
 /* ---------- Phone micro-interactions ---------- */
@@ -452,7 +456,7 @@ button.answer:active { transform: scale(0.97); }
 .pf-run {
   --pill: color-mix(in srgb, var(--cp-ink) 8%, var(--cp-canvas)); --streak: color-mix(in srgb, var(--cp-ink) 16%, transparent);
   position: absolute; right: calc(100% - var(--at)); box-sizing: border-box; display: flex; align-items: center; gap: calc(1.1 * var(--u)); height: calc(5.4 * var(--u)); padding: 0 calc(2.2 * var(--u));
-  border-radius: 99px; background: var(--pill); color: var(--cp-ink); font-size: calc(2.6 * var(--u)); font-weight: 600; letter-spacing: -.02em; white-space: nowrap;
+  border-radius: calc(.5 * var(--u)); background: var(--pill); color: var(--cp-ink); font-size: calc(2.6 * var(--u)); font-weight: 600; letter-spacing: -.02em; white-space: nowrap;
   transition: transform .7s var(--ease-out-quint), top .6s var(--ease-out-quint), height .5s var(--ease-out-quint), font-size .5s var(--ease-out-quint), background-color .3s, color .3s, opacity .5s;
 }
 @starting-style { .pf-run { transform: translateX(calc(-70 * var(--u))) !important; } }
@@ -481,7 +485,7 @@ button.answer:active { transform: scale(0.97); }
 /* The phone's buzzer: one big area, with the finish line along its top edge while it is live. */
 .bz {
   display: flex; flex: 1; min-height: 260px; width: 100%; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 44px 22px 26px;
-  border-radius: 26px; text-align: center; font-size: 17px; font-weight: 500; line-height: 1.3; animation: pop .28s var(--ease-out-quint) both;
+  border-radius: 8px; text-align: center; font-size: 17px; font-weight: 500; line-height: 1.3; animation: pop .28s var(--ease-out-quint) both;
 }
 .bz b { max-width: 100%; font-size: 76px; font-weight: 600; line-height: .95; letter-spacing: -.055em; overflow-wrap: anywhere; }
 .bz b.bz-thin { font-size: 120px; font-weight: 300; }
@@ -489,12 +493,12 @@ button.answer:active { transform: scale(0.97); }
 .bz-type b.bz-thin { font-size: 72px; }
 .bz-lit { background: var(--cp-ink) repeating-conic-gradient(var(--cp-ink-inverse) 0 25%, transparent 0 50%) 0 0 / 22px 22px repeat-x; color: var(--cp-ink-inverse); }
 .bz-press { touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: transform .12s ease-out; }
-/* A real red buzzer: a dome on a dark base that sinks when pressed. The whole card still counts as a press. */
+/* A real red buzzer: a key on a dark base that sinks when pressed. The whole card still counts as a press. */
 .bz-press { gap: 26px; }
 .bz-dome {
   --d: clamp(150px, 30dvh, 224px); --lift: 14px;
-  display: grid; place-items: center; flex: none; width: var(--d); height: var(--d); margin-bottom: var(--lift); border-radius: 50%; color: #fff;
-  background: radial-gradient(circle at 50% 22%, #ff6a5c 0, #e5261f 46%, #c81914 100%);
+  display: grid; place-items: center; flex: none; width: var(--d); height: var(--d); margin-bottom: var(--lift); border-radius: 26px; color: #fff;
+  background: linear-gradient(#f4483c, #d81f18);
   box-shadow: inset 0 3px 0 rgb(255 255 255 / .35), 0 var(--lift) 0 #8d0f0b, 0 var(--lift) 0 11px #3a3b38, 0 calc(var(--lift) + 5px) 0 11px #232422;
   transition: transform .09s ease-out, box-shadow .09s ease-out;
 }
@@ -518,7 +522,7 @@ button.answer:active { transform: scale(0.97); }
 .pq[data-s="start"] .pq-logo rect { fill: #c8f04b; }
 .pq[data-s="start"] .pq-logo path { stroke: #111; }
 .pq-dots { position: absolute; inset: 0; pointer-events: none; overflow: clip; }
-.pq-dots i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: #111; transition: transform 0.9s cubic-bezier(0.3, 1.25, 0.45, 1), background-color 0.5s; }
+.pq-dots i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 2px; background: #111; transition: transform 0.9s cubic-bezier(0.3, 1.25, 0.45, 1), background-color 0.5s; }
 .pq-dots i.you { box-shadow: 0 0 0 2.5px #fff; z-index: 2; }
 .pq[data-s="start"] .pq-dots i { background: #fff; }
 .pq[data-s="start"] .pq-dots i.you { background: #c8f04b; box-shadow: none; }
@@ -529,7 +533,7 @@ button.answer:active { transform: scale(0.97); }
 .pq-foot p { line-height: 1.35; }
 .pq-foot .pq-wait { text-align: center; font-size: 15px; color: #5b5d57; }
 .pq[data-s="start"] .pq-wait { color: #a9aba4; }
-.pq-pill { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 0 16px; flex: none; border-radius: 99px; font-weight: 650; font-size: 18px; background: #111; color: #fff; transition: transform 0.2s, opacity 0.2s; }
+.pq-pill { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 56px; padding: 0 16px; flex: none; border-radius: 8px; font-weight: 650; font-size: 18px; background: #111; color: #fff; transition: transform 0.2s, opacity 0.2s; }
 .pq-pill:active { transform: scale(0.98); }
 .pq-pill:disabled { opacity: 0.45; }
 .pq-white { background: #fff; color: #111; }
@@ -538,7 +542,7 @@ button.answer:active { transform: scale(0.97); }
 .pq[data-s="result"] :focus-visible { outline-color: #111; }
 .pq-q { margin-top: 14px; line-height: 1.02; letter-spacing: -0.04em; font-weight: 550; text-wrap: balance; }
 .pq-opts { display: grid; gap: 8px; margin-top: 18px; }
-.pq-opt { display: block; width: 100%; min-height: 78px; border-radius: 22px; padding: 13px 18px; text-align: left; transition: background-color 0.5s; }
+.pq-opt { display: block; width: 100%; min-height: 78px; border-radius: 8px; padding: 13px 18px; text-align: left; transition: background-color 0.5s; }
 .pq-opt b, .pq-chip b { font-weight: 650; font-size: 20px; line-height: 24px; }
 .pq-opt > span:first-child { transform: translateY(14px); transition: transform 0.5s; }
 .pq-opts.open .pq-opt { background: #fff; }
@@ -547,21 +551,21 @@ button.answer:active { transform: scale(0.97); }
 .pq-opts.open .mine:not(.ok), .pq-chip.tap.mine { box-shadow: inset 0 0 0 2.5px #111; }
 .pq-opt em { flex: none; white-space: nowrap; font-style: normal; font-weight: 650; font-size: 19px; line-height: 24px; }
 .pq-lane { display: block; height: 11.5px; margin-top: 12px; }
-.pq-chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 18px; border-radius: 20px; background: #fff; text-align: left; font-size: 14px; font-weight: 600; }
+.pq-chip { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 10px 18px; border-radius: 6px; background: #fff; text-align: left; font-size: 14px; font-weight: 600; }
 .pq-chip.tap { min-height: 64px; }
 .pq-chip span { flex: none; }
-.pq-tick { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 99px; background: rgb(17 17 17 / 0.12); font-size: 16px; }
+.pq-tick { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 4px; background: rgb(17 17 17 / 0.12); font-size: 16px; }
 .pq-tick.on { background: #111; color: #fff; }
-.pq-type, .pq-name { width: 100%; border: 0; border-radius: 20px; background: #fff; color: #111; font-weight: 600; padding: 0 18px; }
+.pq-type, .pq-name { width: 100%; border: 0; border-radius: 6px; background: #fff; color: #111; font-weight: 600; padding: 0 18px; }
 .pq-type { height: 64px; font-size: 24px; }
-.pq-name { height: 52px; font-size: 18px; margin-top: 6px; border-radius: 18px; }
+.pq-name { height: 52px; font-size: 18px; margin-top: 6px; border-radius: 6px; }
 .pq-type::placeholder, .pq-name::placeholder { color: #6d6f68; }
 .pq-score { margin: 26px 0 0 -8px; font-size: min(168px, 40vw); line-height: 0.82; letter-spacing: -0.07em; font-weight: 500; }
-.pq-score small { font-size: 44px; letter-spacing: -0.04em; }
+.pq-score small { margin-left: 10px; font-size: 44px; letter-spacing: -0.04em; }
 .pq-hist { position: relative; height: 230px; margin-top: 34px; }
 .pq-hist span { position: absolute; bottom: 0; transform: translateX(-50%); font-weight: 650; font-size: 16px; white-space: nowrap; }
 @media (max-width: 380px) { .pq-hist span { font-size: 13px; letter-spacing: -0.02em; } }
-.pq-cert { display: flex; flex: 1; flex-direction: column; margin: 14px 0; padding: 18px 20px; border-radius: 28px; background: #111; color: #fff; }
+.pq-cert { display: flex; flex: 1; flex-direction: column; margin: 14px 0; padding: 18px 20px; border-radius: 8px; background: #111; color: #fff; }
 .pq-cert-name { margin-top: 14px; line-height: 1; letter-spacing: -0.045em; font-weight: 550; }
 .pq-cert-foot { margin-top: auto; padding-top: 18px; display: flex; align-items: end; justify-content: space-between; gap: 12px; font-size: 14.5px; line-height: 1.35; color: #a9aba4; }
 .pq-check { margin-top: 44px; font-size: 60px; line-height: 0.95; letter-spacing: -0.05em; font-weight: 550; }

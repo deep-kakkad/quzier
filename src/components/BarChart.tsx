@@ -41,9 +41,9 @@ export default function BarChart({ options, counts, correct, size = 'md' }: Prop
                 {pct}%<span className={`ml-2 font-medium tracking-normal text-ink-2 ${xl ? 'text-[15px] sm:text-xl' : 'text-[14px]'}`}>{n} {n === 1 ? 'vote' : 'votes'}</span>
               </span>
             </div>
-            <div className={`overflow-hidden rounded-full bg-ink/[0.06] ${xl ? 'h-[clamp(18px,3.2vh,34px)]' : 'h-3'}`}>
+            <div className={`overflow-hidden rounded-ctl bg-ink/[0.06] ${xl ? 'h-[clamp(18px,3.2vh,34px)]' : 'h-3'}`}>
               <div
-                className="bar-fill h-full rounded-full"
+                className="bar-fill h-full rounded-ctl"
                 data-winner={n === max && n > 0 ? '' : undefined}
                 style={{ '--w': `${(100 * n) / max}%`, animationDelay: `${i * 90}ms`, background: optionColor(i), color: optionColor(i) } as React.CSSProperties}
               />

@@ -13,7 +13,7 @@ const MISS = '#3a3c37';
 export const certDate = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-/** 100 dots in a sunflower spiral; each stretch of dots, from the middle out, is one question. */
+/** 100 little squares in a sunflower spiral; each stretch, from the middle out, is one question. */
 export const spiral = (cx: number, cy: number, step: number): [number, number][] =>
   Array.from({ length: 100 }, (_, i) => {
     const r = step * Math.sqrt(i + 3);
@@ -29,14 +29,16 @@ export function CodeSquare({ code, size, x, y, className }: { code: string; size
   const box = m.size + 6;
   return (
     <svg viewBox={`-3 -3 ${box} ${box}`} width={size} height={size} x={x} y={y} className={className} role="img" aria-label="Scan to check this certificate">
-      <rect x={-3} y={-3} width={box} height={box} rx={2.5} fill="#fff" />
+      <rect x={-3} y={-3} width={box} height={box} rx={1.2} fill="#fff" />
       <path d={d} fill="#111" shapeRendering="crispEdges" />
     </svg>
   );
 }
 
-/** Rough text width, good enough to shrink long names and titles until they fit. */
-const fit = (text: string, max: number, size: number, per = 0.56) => Math.min(size, max / Math.max(1, [...text].length * per));
+/** Rough text width in ems for tightly set names: capitals, m and w are wide, i and l are thin. */
+export const nameEms = (text: string) => [...text].reduce((n, c) => n + (/[MWmw]/.test(c) ? 0.86 : /[iljI.' -]/.test(c) ? 0.27 : c !== c.toLowerCase() ? 0.67 : 0.53), 0);
+/** Rough width, good enough to shrink long lines until they fit. */
+const fit = (text: string, max: number, size: number, per = 0.5) => Math.min(size, max / Math.max(1, [...text].length * per));
 const clip = (s: string, n: number) => ([...s].length > n ? `${[...s].slice(0, n - 1).join('').trimEnd()}…` : s);
 
 /** Splits a name over two lines at the space that keeps them most even. */
@@ -52,7 +54,7 @@ export function nameLines(name: string): [string, string] {
 }
 
 function Seal({ hits }: { hits: boolean[] }) {
-  return <>{spiral(676, 196, 21.5).map(([x, y], i) => <circle key={i} cx={x.toFixed(1)} cy={y.toFixed(1)} r={(8 + i / 11).toFixed(1)} fill={sealColor(hits, i)} />)}</>;
+  return <>{spiral(676, 196, 21.5).map(([x, y], i) => { const s = 14 + i / 6.2; return <rect key={i} x={(x - s / 2).toFixed(1)} y={(y - s / 2).toFixed(1)} width={s.toFixed(1)} height={s.toFixed(1)} rx={(s / 4).toFixed(1)} fill={sealColor(hits, i)} />; })}</>;
 }
 
 const EDGE = 'M' + Array.from({ length: 224 }, (_, i) => {
@@ -78,7 +80,7 @@ function Medal() {
 export function CertificateCard({ c }: { c: Certificate }) {
   const passed = c.kind === 'passed';
   const [a, b] = nameLines(c.name);
-  const size = Math.min(fit(a, 430, 112), fit(b, 430, 112));
+  const size = Math.min(112, 430 / Math.max(1, nameEms(a), nameEms(b)));
   const score = `${c.correct} of ${c.total} right`;
   const line1 = passed ? `${clip(c.title, 40)}, ${score}` : clip(c.title, 56);
   const line2 = passed ? `Taught live by ${clip(c.teacher ?? '', 34)}, pass mark ${c.passMark}` : score;
@@ -92,8 +94,8 @@ export function CertificateCard({ c }: { c: Certificate }) {
           <text x="47" y={386 - size * 0.9}>{a}</text>
           <text x="47" y="386">{b}</text>
         </g>
-        <text x="53" y="456" fontSize={fit(line1, 640, 30, 0.5)}>{line1}</text>
-        <text x="53" y="496" fontSize={fit(line2, 640, 25, 0.5)}>{line2}</text>
+        <text x="53" y="456" fontSize={fit(line1, 640, 30, 0.52)}>{line1}</text>
+        <text x="53" y="496" fontSize={fit(line2, 640, 25, 0.52)}>{line2}</text>
         <text x="53" y="530" fontSize="25">{certDate(c.day)}</text>
         <g fill="#a9aba4" fontSize="21" textAnchor="end"><text x="700" y="526">Scan to check</text><text x="700" y="554">{c.code}</text></g>
       </g>

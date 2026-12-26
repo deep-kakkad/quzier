@@ -255,7 +255,7 @@ export default function Editor() {
         <Link to="/" className="btn-secondary btn-icon" aria-label="Back to dashboard"><ArrowLeft className="h-4 w-4" /></Link>
         <input
           aria-label="Presentation title"
-          className="h-12 min-w-0 flex-1 rounded-full bg-transparent px-1 text-[17px] sm:px-4 sm:text-[20px] font-semibold tracking-[-0.02em] transition-colors hover:bg-ink/[0.05] focus:bg-surface focus:outline-none"
+          className="h-12 min-w-0 flex-1 rounded-ctl bg-transparent px-1 text-[17px] sm:px-4 sm:text-[20px] font-semibold tracking-[-0.02em] transition-colors hover:bg-ink/[0.05] focus:bg-surface focus:outline-none"
           value={deck.title}
           onChange={(e) => update((p) => ({ ...p, title: e.target.value }))}
         />
@@ -296,7 +296,7 @@ export default function Editor() {
                 }`}
               >
                 <SlideMini slide={s} />
-                {allProblems[i].length > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-bad" title={allProblems[i].join(', ')} />}
+                {allProblems[i].length > 0 && <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-sm bg-bad" title={allProblems[i].join(', ')} />}
               </span>
             </button>
           ))}
@@ -314,7 +314,7 @@ export default function Editor() {
                         const I = SLIDE_ICONS[t];
                         return (
                           <button key={t} role="menuitem" onClick={() => addSlide(t)} className="flex items-center gap-3 rounded-2xl px-2.5 py-2 text-left transition-colors hover:bg-surface-2">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-surface-2 text-ink"><I className="h-4 w-4" /></span>
+                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-ctl bg-surface-2 text-ink"><I className="h-4 w-4" /></span>
                             <span className="min-w-0">
                               <span className="block truncate text-[15px] font-semibold">{SLIDE_LABELS[t]}</span>
                               <span className="block truncate text-[13px] text-ink-2">{TYPE_HINT[t]}</span>
@@ -326,7 +326,7 @@ export default function Editor() {
                   </div>
                 ))}
                 <button role="menuitem" onClick={() => { setAdding(false); setImporting(true); }} className="mt-1 flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition-colors hover:bg-surface-2">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-accent text-on-accent"><WandSparkles className="h-4 w-4" /></span>
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-ctl bg-accent text-on-accent"><WandSparkles className="h-4 w-4" /></span>
                   <span className="min-w-0">
                     <span className="block text-[15px] font-semibold">Paste a quiz</span>
                     <span className="block text-[13px] text-ink-2">Questions, options and answers become slides</span>
@@ -345,7 +345,7 @@ export default function Editor() {
               <div
                 key={`${slide.id}-${deck.theme}`}
                 data-slide-theme={deck.theme}
-                className="theme-bg animate-pop flex min-h-48 flex-col justify-center overflow-hidden rounded-[28px] bg-surface p-6 sm:aspect-video sm:min-h-0 text-ink sm:p-12 [&:not([data-slide-theme=paper])]:bg-canvas"
+                className="theme-bg animate-pop flex min-h-48 flex-col justify-center overflow-hidden rounded-3xl bg-surface p-6 sm:aspect-video sm:min-h-0 text-ink sm:p-12 [&:not([data-slide-theme=paper])]:bg-canvas"
               >
                 <SlidePreview slide={slide} />
               </div>
@@ -445,7 +445,7 @@ function Inspector({ slide, setSlide }: { slide: Slide; setSlide: (p: Partial<Sl
                 <input type="radio" name="correct" aria-label={`Option ${letter(i)} is correct`} className="mark"
                   checked={slide.correct === i} onChange={() => setSlide({ correct: i })} />
               ) : (
-                <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[14px] font-semibold text-on-opt" style={{ background: optionColor(i) }}>{letter(i)}</span>
+                <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[14px] font-semibold text-on-opt" style={{ background: optionColor(i) }}>{letter(i)}</span>
               )
             }
             onChange={(options, removed) => {
@@ -706,8 +706,8 @@ function ListEditor({
               onChange={(e) => onChange(items.map((x, j) => (j === i ? e.target.value : x)))} />
             {reorder && (
               <span className="flex shrink-0 flex-col gap-1">
-                <button className="grid h-[22px] w-8 place-items-center rounded-full bg-ink/[0.06] transition-colors hover:bg-ink/[0.12] disabled:opacity-30" disabled={i === 0} aria-label={`Move line ${i + 1} up`} onClick={() => move(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></button>
-                <button className="grid h-[22px] w-8 place-items-center rounded-full bg-ink/[0.06] transition-colors hover:bg-ink/[0.12] disabled:opacity-30" disabled={i === items.length - 1} aria-label={`Move line ${i + 1} down`} onClick={() => move(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></button>
+                <button className="grid h-[22px] w-8 place-items-center rounded-ctl bg-ink/[0.06] transition-colors hover:bg-ink/[0.12] disabled:opacity-30" disabled={i === 0} aria-label={`Move line ${i + 1} up`} onClick={() => move(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></button>
+                <button className="grid h-[22px] w-8 place-items-center rounded-ctl bg-ink/[0.06] transition-colors hover:bg-ink/[0.12] disabled:opacity-30" disabled={i === items.length - 1} aria-label={`Move line ${i + 1} down`} onClick={() => move(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></button>
               </span>
             )}
             <button className="icon-btn icon-btn-sm" disabled={items.length <= min} aria-label={`Remove line ${i + 1}`}
@@ -805,11 +805,11 @@ function SlidePreview({ slide }: { slide: Slide }) {
         <div className={`grid gap-2.5 ${slide.type === 'rank' ? '' : 'sm:grid-cols-2'}`}>
           {displayOrder(slide).map((i, pos) => (
             <div key={i} className="flex items-center gap-3 rounded-2xl bg-ink/[0.05] px-3.5 py-3">
-              <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-[10px] text-[14px] font-semibold text-on-opt" style={{ background: optionColor(i) }}>
+              <span className="num grid h-8 w-8 shrink-0 place-items-center rounded-lg text-[14px] font-semibold text-on-opt" style={{ background: optionColor(i) }}>
                 {slide.type === 'rank' ? (slide.graded ? '•' : pos + 1) : letter(i)}
               </span>
               <span className="truncate text-[15px] font-medium">{slide.options[i] || <span className="text-ink-3">{slide.type === 'rank' ? `Item ${i + 1}` : `Option ${i + 1}`}</span>}</span>
-              {isScored(slide) && correctSet(slide).includes(i) && <span className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-full bg-good-fill text-on-good"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>}
+              {isScored(slide) && correctSet(slide).includes(i) && <span className="ml-auto grid h-6 w-6 shrink-0 place-items-center rounded-md bg-good-fill text-on-good"><Check className="h-3.5 w-3.5" strokeWidth={3} /></span>}
             </div>
           ))}
           {slide.type === 'rank' && slide.graded && <p className="t-footnote text-ink-3">Shown shuffled on the screen and phones. The answer is the order in the list on the right.</p>}
@@ -832,8 +832,8 @@ function SlideMini({ slide }: { slide: Slide }) {
         {(slide.type === 'image' || slide.type === 'draw') && <span className="h-6 w-full rounded-sm bg-surface-3" />}
         {Array.from({ length: rows }, (_, i) => (
           <span key={i} className="flex items-center gap-1">
-            {slide.type !== 'type' && slide.type !== 'scale' && <span className="h-1.5 w-1.5 rounded-full" style={{ background: optionColor(i) }} />}
-            <span className="h-1.5 flex-1 rounded-full bg-surface-3" style={{ width: `${70 - i * 12}%` }} />
+            {slide.type !== 'type' && slide.type !== 'scale' && <span className="h-1.5 w-1.5 rounded-sm" style={{ background: optionColor(i) }} />}
+            <span className="h-1.5 flex-1 rounded-sm bg-surface-3" style={{ width: `${70 - i * 12}%` }} />
           </span>
         ))}
       </span>

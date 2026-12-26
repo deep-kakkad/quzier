@@ -177,7 +177,7 @@ export default function Join() {
         <form onSubmit={submitCode} className="animate-fade-up flex flex-1 flex-col pt-10">
           <TwoTone className="text-[50px]" a="Join the class." b="The code is on the big screen." />
           <input
-            className="input num mt-10 h-20 rounded-full text-center text-[36px] font-medium tracking-[0.14em]"
+            className="input num mt-10 h-20 rounded-ctl text-center text-[36px] font-medium tracking-[0.14em]"
             inputMode="numeric" autoComplete="one-time-code" placeholder="000 000" maxLength={7} autoFocus
             aria-label="6-digit code" value={fmtCode(code)} onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
           />
@@ -195,7 +195,7 @@ export default function Join() {
         <form onSubmit={submitName} className="animate-fade-up flex flex-1 flex-col pt-10">
           <TwoTone className="text-[50px]" a="Who’s playing?" b="Your name shows on the screen." />
           <input
-            className="input mt-10 h-16 rounded-full text-center text-[22px] font-semibold" maxLength={20} autoFocus autoComplete="nickname"
+            className="input mt-10 h-16 rounded-ctl text-center text-[22px] font-semibold" maxLength={20} autoFocus autoComplete="nickname"
             placeholder="Nickname" aria-label="Nickname" value={nickname} onChange={(e) => setNickname(e.target.value)}
           />
           <button type="button" className="btn-ghost mx-auto mt-3 h-10 px-4" onClick={() => setNickname(suggestNickname())}>
@@ -213,7 +213,7 @@ export default function Join() {
     return (
       <Shell door>
         <div className="animate-fade-up flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-10 text-center">
-          <span className="mb-3 grid h-[72px] w-[72px] place-items-center rounded-full bg-surface"><LiveDot /></span>
+          <span className="mb-3 grid h-[72px] w-[72px] place-items-center rounded-ctl bg-surface"><LiveDot /></span>
           <h2 className="t-title2 text-balance">Not started yet</h2>
           <p className="t-body max-w-xs text-ink-2">“{waitingFor}” hasn’t begun. Keep this page open; you’ll join automatically when the teacher starts.</p>
         </div>
@@ -242,9 +242,9 @@ function Live({ view, socket, token }: { view: PlayerView; socket: Socket | null
     <>
       {open && (
         <div className="-mx-4 flex items-center gap-2 px-4 pt-2 pb-3">
-          <div className="flex items-center rounded-full bg-surface p-1 shadow-card">
+          <div className="flex items-center rounded-ctl bg-surface p-1 shadow-card">
             {REACTIONS.map((e) => (
-              <button key={e} onClick={() => react(e)} className={`grid h-9 w-9 place-items-center rounded-full text-[20px] transition-transform duration-200 ${burstId === e ? 'scale-125' : 'active:scale-90'}`} aria-label={`React ${e}`}>
+              <button key={e} onClick={() => react(e)} className={`grid h-9 w-9 place-items-center rounded-ctl text-[20px] transition-transform duration-200 ${burstId === e ? 'scale-125' : 'active:scale-90'}`} aria-label={`React ${e}`}>
                 {e}
               </button>
             ))}
@@ -327,7 +327,7 @@ function QaSheet({ view, socket, onClose }: { view: PlayerView; socket: Socket |
             <p className={`flex-1 py-1 text-[15px] leading-snug ${q.answered ? 'line-through' : ''}`}>
               {q.text}
               {q.mine && <span className="ml-2 text-[12px] text-ink-3">you</span>}
-              {q.answered && <span className="ml-2 inline-block rounded-full bg-good-fill px-2 py-0.5 text-[12px] font-semibold text-on-good">answered</span>}
+              {q.answered && <span className="ml-2 inline-block rounded-ctl bg-good-fill px-2 py-0.5 text-[12px] font-semibold text-on-good">answered</span>}
             </p>
           </li>
         ))}
@@ -451,7 +451,7 @@ function ChoiceInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: nu
           >
             <span className="num grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-[17px] font-semibold text-on-opt" style={{ background: optionColor(i) }}>{letter(i)}</span>
             <span className="py-3">{o}</span>
-            {multi && <span className={`ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-full ${on ? 'bg-ink text-ink-inverse' : 'bg-ink/[0.08]'}`}>{on && <Check className="h-4 w-4" strokeWidth={3} />}</span>}
+            {multi && <span className={`ml-auto grid h-7 w-7 shrink-0 place-items-center rounded-md ${on ? 'bg-ink text-ink-inverse' : 'bg-ink/[0.08]'}`}>{on && <Check className="h-4 w-4" strokeWidth={3} />}</span>}
           </button>
         );
       })}
@@ -478,7 +478,7 @@ function ScaleInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: num
             {Array.from({ length: max }, (_, k) => k + 1).map((n) => (
               <button key={n} type="button" onClick={() => setRatings((r) => r.map((x, j) => (j === i ? n : x)))}
                 aria-pressed={ratings[i] === n} aria-label={`${statement}: ${n}`}
-                className={`num h-12 flex-1 rounded-full text-[16px] font-semibold transition-colors ${ratings[i] === n ? 'bg-ink text-ink-inverse' : 'bg-surface-2 text-ink'}`}>
+                className={`num h-12 flex-1 rounded-ctl text-[16px] font-semibold transition-colors ${ratings[i] === n ? 'bg-ink text-ink-inverse' : 'bg-surface-2 text-ink'}`}>
                 {n}
               </button>
             ))}
@@ -506,7 +506,7 @@ function RankInput({ slide, onSubmit }: { slide: PublicSlide; onSubmit: (v: numb
         return (
           <button key={i} onClick={() => tap(i)}
             className={`flex min-h-[68px] w-full items-center gap-3.5 rounded-3xl px-4 text-left text-[18px] font-semibold transition-[background-color,box-shadow] ${pos >= 0 ? 'bg-ink text-ink-inverse' : 'bg-surface shadow-card'}`}>
-            <span className={`num grid h-10 w-10 shrink-0 place-items-center rounded-full text-[16px] font-semibold ${pos >= 0 ? 'bg-ink-inverse/15' : 'bg-surface-2 text-ink-3'}`}>
+            <span className={`num grid h-10 w-10 shrink-0 place-items-center rounded-ctl text-[16px] font-semibold ${pos >= 0 ? 'bg-ink-inverse/15' : 'bg-surface-2 text-ink-3'}`}>
               {pos >= 0 ? pos + 1 : '·'}
             </span>
             {o}
@@ -525,7 +525,7 @@ function TypeInput({ onSubmit }: { onSubmit: (v: string) => void }) {
   const [text, setText] = useState('');
   return (
     <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (text.trim()) onSubmit(text.trim()); }}>
-      <input className="input h-16 rounded-full bg-surface text-center text-[22px] font-semibold" maxLength={60} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false}
+      <input className="input h-16 rounded-ctl bg-surface text-center text-[22px] font-semibold" maxLength={60} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false}
         placeholder="Your answer" aria-label="Your answer" value={text} onChange={(e) => setText(e.target.value)} />
       <button className="btn-primary btn-lg w-full" disabled={!text.trim()}>Submit</button>
     </form>
@@ -545,7 +545,7 @@ function ScorePill({ score }: { score: number }) {
     }
   }, [score]);
   const shown = useCountUp(from, score, true, 900);
-  return <span key={key} className={`num rounded-full bg-surface px-3 py-1 text-[14px] font-semibold text-ink ${key ? 'pill-flash' : ''}`}>{shown.toLocaleString()}</span>;
+  return <span key={key} className={`num rounded-ctl bg-surface px-3 py-1 text-[14px] font-semibold text-ink ${key ? 'pill-flash' : ''}`}>{shown.toLocaleString()}</span>;
 }
 
 function Shell({ children, nickname, avatar, score, rank, offline, theme, door }: { children: ReactNode; nickname?: string; avatar?: number; score?: number; rank?: number | null; offline?: boolean; theme?: string; /** Before joining: the black front door. */ door?: boolean }) {
@@ -586,7 +586,7 @@ function DrawnCheck({ className }: { className?: string }) {
 function Center({ icon: Icon, title, text, extra, tone = 'neutral', spin }: { icon: LucideIcon | ((p: { className?: string }) => ReactNode); title: string; text?: string; extra?: ReactNode; tone?: keyof typeof TONES; spin?: boolean }) {
   return (
     <div className="animate-pop flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-10 text-center">
-      <span className={`mb-3 grid h-20 w-20 place-items-center rounded-full ${TONES[tone]}`}>
+      <span className={`mb-3 grid h-20 w-20 place-items-center rounded-ctl ${TONES[tone]}`}>
         <Icon className={`h-8 w-8 ${spin ? 'animate-spin' : ''}`} strokeWidth={1.75} />
       </span>
       <h2 className="t-title2 text-balance">{title}</h2>
@@ -602,7 +602,7 @@ function ResultCard({ result, slide, answered, me }: { result: NonNullable<Playe
   const shown = useCountUp(0, points, correct, 900, 250);
   return (
     <div className="animate-pop flex flex-1 flex-col items-center justify-center gap-3 px-4 pb-10 text-center">
-      <span className={`mb-3 grid h-24 w-24 place-items-center rounded-full ${correct ? 'bg-good-fill text-on-good' : 'bg-bad-soft text-bad'}`}>
+      <span className={`mb-3 grid h-24 w-24 place-items-center rounded-ctl ${correct ? 'bg-good-fill text-on-good' : 'bg-bad-soft text-bad'}`}>
         {correct ? <Check className="h-12 w-12" strokeWidth={2.5} /> : <X className="h-12 w-12" strokeWidth={2.5} />}
       </span>
       <h2 className="t-title">{correct ? 'Correct' : answered ? 'Not quite' : 'Time’s up'}</h2>
@@ -631,7 +631,7 @@ function RankCard({ me }: { me: PlayerView['me'] }) {
       <p className="eyebrow">Your position</p>
       <p className="figure text-[132px]">{me.rank ? `#${me.rank}` : '–'}</p>
       {moved !== 0 && (
-        <p className={`num flex items-center gap-1 rounded-full px-3.5 py-1 text-[15px] font-semibold ${moved > 0 ? 'bg-good-fill text-on-good' : 'bg-bad-soft text-bad'}`}>
+        <p className={`num flex items-center gap-1 rounded-ctl px-3.5 py-1 text-[15px] font-semibold ${moved > 0 ? 'bg-good-fill text-on-good' : 'bg-bad-soft text-bad'}`}>
           {moved > 0 ? <ArrowUp className="h-4 w-4" /> : <ArrowDown className="h-4 w-4" />}
           {Math.abs(moved)} place{Math.abs(moved) === 1 ? '' : 's'}
         </p>

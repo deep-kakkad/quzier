@@ -1,20 +1,19 @@
-/** Countdown: a ring that drains clockwise with the seconds in the middle; the last five seconds turn red and beat. */
+/** Countdown: a block that drains with the seconds on top; the last five seconds turn red and beat. */
 export default function TimerRing({ left, total, size = 72 }: { left: number; total: number; size?: number }) {
-  const r = 32;
-  const c = 2 * Math.PI * r;
   const frac = total > 0 ? Math.max(0, Math.min(1, left / total)) : 0;
   const urgent = left <= 5;
+  const face = 'num absolute inset-0 grid place-items-center font-semibold leading-none tracking-[-0.02em]';
   return (
-    <div key={urgent ? left : 'calm'} className={`relative shrink-0 ${urgent ? 'tick' : ''}`} style={{ width: size, height: size }} role="timer" aria-label={`${left} seconds left`}>
-      <svg viewBox="0 0 72 72" className="h-full w-full -rotate-90">
-        <circle cx="36" cy="36" r={r} fill="none" strokeWidth="5" className="stroke-surface-3" />
-        <circle cx="36" cy="36" r={r} fill="none" strokeWidth="5" strokeLinecap="round"
-          className={urgent ? 'stroke-bad' : 'stroke-ink'}
-          strokeDasharray={c} strokeDashoffset={c * (1 - frac)} style={{ transition: 'stroke-dashoffset 1s linear' }} />
-      </svg>
-      <span className={`num absolute inset-0 grid place-items-center font-semibold leading-none tracking-[-0.02em] ${urgent ? 'text-bad' : ''}`} style={{ fontSize: size * 0.36 }}>
-        {left}
-      </span>
+    <div className="relative shrink-0 overflow-hidden rounded-ctl bg-surface-3 text-ink" style={{ width: size, height: size, fontSize: size * 0.38 }} role="timer" aria-label={`${left} seconds left`}>
+      {urgent ? (
+        <span key={left} className={`${face} bg-[#c8402a] text-white`}><span className="tick">{left}</span></span>
+      ) : (
+        <>
+          <span className={face}>{left}</span>
+          {/* The same number again on lime, cut to the time that is left, so it reads on both halves. */}
+          <span aria-hidden className={`${face} bg-good-fill text-on-good`} style={{ clipPath: `inset(${(1 - frac) * 100}% 0 0 0)`, transition: 'clip-path 1s linear' }}>{left}</span>
+        </>
+      )}
     </div>
   );
 }

@@ -89,7 +89,7 @@ export default function BuzzPad({ view, socket }: { view: PlayerView; socket: So
       <form className="bz bz-lit bz-type" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <b className="bz-thin num">{left ?? ''}</b>
         <span>You’re up. Type your answer</span>
-        <input className="h-16 w-full rounded-full border-0 bg-ink-inverse px-5 text-center text-[22px] font-semibold text-ink outline-none placeholder:text-ink-2" maxLength={60} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false}
+        <input className="h-16 w-full rounded-ctl border-0 bg-ink-inverse px-5 text-center text-[22px] font-semibold text-ink outline-none placeholder:text-ink-2" maxLength={60} autoFocus autoComplete="off" autoCapitalize="off" spellCheck={false}
           placeholder="Your answer" aria-label="Your answer" value={text} onChange={(e) => setText(e.target.value)} />
         <button className="btn h-14 w-full bg-good-fill text-[17px] text-on-good" disabled={!text.trim() || sending}>{sending ? 'Sending…' : 'Send'}</button>
       </form>

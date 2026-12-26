@@ -16,10 +16,10 @@ export function Segmented<T extends string | number>({
 }) {
   const at = options.findIndex((o) => o.value === value);
   return (
-    <div role="radiogroup" aria-label={label} className={`relative grid w-full rounded-full bg-ink/[0.06] p-1 ${className}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
-      {/* One black pill that slides to the chosen option. */}
+    <div role="radiogroup" aria-label={label} className={`relative grid w-full rounded-ctl bg-ink/[0.06] p-1 ${className}`} style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}>
+      {/* One black block that slides to the chosen option. */}
       {at >= 0 && (
-        <span aria-hidden className="absolute inset-y-1 left-1 rounded-full bg-ink transition-transform duration-300 ease-[var(--ease-spring)]"
+        <span aria-hidden className="absolute inset-y-1 left-1 rounded-[5px] bg-ink transition-transform duration-300 ease-[var(--ease-spring)]"
           style={{ width: `calc((100% - 8px) / ${options.length})`, transform: `translateX(${at * 100}%)` }} />
       )}
       {options.map((o) => {
@@ -31,7 +31,7 @@ export function Segmented<T extends string | number>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(o.value)}
-            className={`relative rounded-full font-semibold transition-colors duration-200 ${size === 'sm' ? 'h-8 text-[13px]' : 'h-10 text-[14px]'} ${on ? 'text-ink-inverse' : 'text-ink-2 hover:text-ink'}`}
+            className={`relative rounded-[5px] font-semibold transition-colors duration-200 ${size === 'sm' ? 'h-8 text-[13px]' : 'h-10 text-[14px]'} ${on ? 'text-ink-inverse' : 'text-ink-2 hover:text-ink'}`}
           >
             {o.label}
           </button>
@@ -52,10 +52,10 @@ export function Stepper({ value, onChange, steps, format, label }: { value: numb
     else return;
     e.preventDefault();
   };
-  const round = 'grid h-9 w-9 place-items-center rounded-full bg-surface text-ink transition-[transform,opacity] active:scale-90 disabled:opacity-30';
+  const round = 'grid h-9 w-9 place-items-center rounded-ctl bg-surface text-ink transition-[transform,opacity] active:scale-90 disabled:opacity-30';
   return (
     <div role="spinbutton" tabIndex={0} aria-label={label} aria-valuenow={value} aria-valuetext={format(value)} aria-valuemin={steps[0]} aria-valuemax={steps[steps.length - 1]} onKeyDown={key}
-      className="inline-flex h-12 shrink-0 items-center rounded-full bg-ink/[0.06] p-1.5">
+      className="inline-flex h-12 shrink-0 items-center rounded-ctl bg-ink/[0.06] p-1.5">
       <button type="button" tabIndex={-1} className={round} disabled={lower === undefined} onClick={() => onChange(lower!)} aria-label={`${label}: less`}><Minus className="h-4 w-4" /></button>
       <span className="num min-w-[4.25rem] text-center text-[17px] font-semibold">{format(value)}</span>
       <button type="button" tabIndex={-1} className={round} disabled={higher === undefined} onClick={() => onChange(higher!)} aria-label={`${label}: more`}><Plus className="h-4 w-4" /></button>
@@ -87,10 +87,10 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={`relative h-[28px] w-[48px] shrink-0 rounded-full transition-colors duration-200 ${checked ? 'bg-ink' : 'bg-surface-3'}`}
+      className={`relative h-[28px] w-[48px] shrink-0 rounded-ctl transition-colors duration-200 ${checked ? 'bg-ink' : 'bg-surface-3'}`}
     >
       <span
-        className="absolute top-[3px] h-[22px] w-[22px] rounded-full bg-surface transition-[left] duration-200 ease-[var(--ease-out-quint)]"
+        className="absolute top-[3px] h-[22px] w-[22px] rounded-[5px] bg-surface transition-[left] duration-200 ease-[var(--ease-out-quint)]"
         style={{ left: checked ? 23 : 3 }}
       />
     </button>
@@ -262,8 +262,8 @@ export function EmptyState({ title, text, children }: { title: string; text?: st
 export function LiveDot({ className = '' }: { className?: string }) {
   return (
     <span className={`relative inline-flex h-2 w-2 ${className}`} aria-hidden>
-      <span className="absolute inset-0 rounded-full bg-good-fill" style={{ animation: 'pulse-dot 1.6s ease-in-out infinite' }} />
-      <span className="relative h-2 w-2 rounded-full bg-good-fill" />
+      <span className="absolute inset-0 rounded-sm bg-good-fill" style={{ animation: 'pulse-dot 1.6s ease-in-out infinite' }} />
+      <span className="relative h-2 w-2 rounded-sm bg-good-fill" />
     </span>
   );
 }

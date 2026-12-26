@@ -24,16 +24,16 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
     const answer = (slide.accepted ?? []).filter((a) => a.trim());
     return (
       <div>
-        {answer.length > 0 && <p className="mb-4 text-[14px] text-ink-2">Answer <span className="ml-1 inline-flex rounded-full bg-good-fill px-3 py-0.5 font-semibold text-on-good">{answer.join(' / ')}</span></p>}
+        {answer.length > 0 && <p className="mb-4 text-[14px] text-ink-2">Answer <span className="ml-1 inline-flex rounded-ctl bg-good-fill px-3 py-0.5 font-semibold text-on-good">{answer.join(' / ')}</span></p>}
         {result.entries.length === 0 && <p className="text-[15px] text-ink-2">Nobody buzzed.</p>}
         <ol className="space-y-2">
           {result.entries.map((e, i) => (
-            <li key={e.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-[22px] bg-surface-2 px-4 py-1.5 text-[15px]">
+            <li key={e.id} className="flex min-h-11 flex-wrap items-center gap-x-3 gap-y-1 rounded-3xl bg-surface-2 px-4 py-1.5 text-[15px]">
               <span className="num w-5 text-ink-3">{i + 1}</span>
               <Avatar id={e.avatar} size={26} />
               <span className="min-w-0 flex-1 truncate font-semibold">{e.nickname}{e.said && <span className="ml-2 font-normal text-ink-2">“{e.said}”</span>}</span>
               <span className="num text-ink-2">{buzzTime(e.ms)}</span>
-              <span className={`num inline-flex h-7 items-center gap-1 rounded-full px-3 text-[13px] font-semibold ${e.status === 'right' ? 'bg-good-fill text-on-good' : 'bg-ink/[0.07] text-ink-2'}`}>
+              <span className={`num inline-flex h-7 items-center gap-1 rounded-md px-3 text-[13px] font-semibold ${e.status === 'right' ? 'bg-good-fill text-on-good' : 'bg-ink/[0.07] text-ink-2'}`}>
                 {e.status === 'right' ? <><Check className="h-3.5 w-3.5" strokeWidth={3} /> {signed(e.points)}</> : e.status === 'wrong' ? `Wrong${e.points ? `, ${signed(e.points)}` : ''}` : e.status === 'skipped' ? 'Skipped' : 'No turn'}
               </span>
             </li>
@@ -67,14 +67,14 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
                   {avg ?? '–'}<span className={`ml-2 font-medium tracking-normal text-ink-2 ${xl ? 'text-xl' : 'text-[14px]'}`}>out of {result.max}</span>
                 </span>
               </div>
-              <div className={`relative rounded-full bg-ink/[0.07] ${xl ? 'h-4' : 'h-2.5'}`}>
+              <div className={`relative rounded-ctl bg-ink/[0.07] ${xl ? 'h-4' : 'h-2.5'}`}>
                 {avg != null && (
-                  <div className="absolute inset-y-0 left-0 rounded-full bg-ink transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${((avg - 1) / (result.max - 1)) * 100}%` }} />
+                  <div className="absolute inset-y-0 left-0 rounded-ctl bg-ink transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${((avg - 1) / (result.max - 1)) * 100}%` }} />
                 )}
               </div>
               <div className={`mt-2 grid gap-1 ${xl ? 'h-9' : 'h-6'}`} style={{ gridTemplateColumns: `repeat(${result.max}, minmax(0, 1fr))` }} aria-label="Votes per rating">
                 {dist.map((n, k) => (
-                  <div key={k} className={`num flex items-center justify-center rounded-full ${xl ? 'text-[14px]' : 'text-[11px]'} ${n ? 'text-ink' : 'text-ink-3'}`}
+                  <div key={k} className={`num flex items-center justify-center rounded-ctl ${xl ? 'text-[14px]' : 'text-[11px]'} ${n ? 'text-ink' : 'text-ink-3'}`}
                     style={{ background: n ? `color-mix(in srgb, var(--cp-ink) ${8 + Math.round((n / peak) * 22)}%, transparent)` : 'color-mix(in srgb, var(--cp-ink) 4%, transparent)' }} title={`${n} rated ${k + 1}`}>
                     {n || ''}
                   </div>
@@ -96,7 +96,7 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
     return (
       <ol className={xl ? 'space-y-3' : 'space-y-2'}>
         {slide.graded && (
-          <li className={`flex items-center gap-3 rounded-full bg-good-fill px-5 text-on-good ${xl ? 'h-14 text-[22px]' : 'h-9 text-[13px]'}`}>
+          <li className={`flex items-center gap-3 rounded-ctl bg-good-fill px-5 text-on-good ${xl ? 'h-14 text-[22px]' : 'h-9 text-[13px]'}`}>
             <Check className={xl ? 'h-6 w-6' : 'h-4 w-4'} strokeWidth={2.5} />
             <span className="truncate font-medium">{slide.options.join(' → ')}</span>
           </li>
@@ -107,7 +107,7 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
           return (
             <li key={item} className="flex items-center gap-4" style={{ animation: `slideIn .4s ${pos * 70}ms var(--ease-out-quint) both` }}>
               <span className={`num w-8 text-right font-semibold text-ink-3 ${xl ? 'text-[30px]' : 'text-[14px]'}`}>{pos + 1}</span>
-              <div className={`relative flex-1 overflow-hidden rounded-full ${xl ? 'h-16 bg-surface shadow-card' : 'h-11 bg-surface-2'}`}>
+              <div className={`relative flex-1 overflow-hidden rounded-ctl ${xl ? 'h-16 bg-surface shadow-card' : 'h-11 bg-surface-2'}`}>
                 <div className="absolute inset-y-0 left-0 transition-[width] duration-700 ease-[var(--ease-out-quint)]" style={{ width: `${strength * 100}%`, background: optionTint(item, 55) }} />
                 <div className={`relative flex h-full items-center justify-between px-5 font-medium ${xl ? 'text-[26px]' : 'text-[14px]'}`}>
                   <span>{slide.options[item]}</span>
@@ -127,7 +127,7 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
     <div>
       <div className={`mb-6 flex flex-wrap items-baseline gap-x-8 gap-y-1 ${xl ? 'text-[24px]' : 'text-[14px]'}`}>
         <span className="text-ink-2">
-          Answer <span className="ml-1 inline-flex rounded-full bg-good-fill px-3 py-0.5 font-semibold text-on-good">{(slide.accepted ?? []).filter(Boolean).join(' / ')}</span>
+          Answer <span className="ml-1 inline-flex rounded-ctl bg-good-fill px-3 py-0.5 font-semibold text-on-good">{(slide.accepted ?? []).filter(Boolean).join(' / ')}</span>
         </span>
         <span className="text-ink-2">
           <span className="num font-semibold text-ink">{pct}%</span> correct · <span className="num">{result.correctCount} of {result.total}</span>
@@ -138,12 +138,12 @@ export default function ResultView({ slide, result, size = 'md', onToggleText, s
           <span
             key={g.key}
             style={{ animation: `pop .3s ${i * 40}ms var(--ease-out-quint) both` }}
-            className={`inline-flex items-center gap-2.5 rounded-full font-semibold ${xl ? 'px-4 py-2 text-[22px]' : 'px-3 py-1.5 text-[14px]'} ${
+            className={`inline-flex items-center gap-2.5 rounded-ctl font-semibold ${xl ? 'px-4 py-2 text-[22px]' : 'px-3 py-1.5 text-[14px]'} ${
               g.hidden ? 'bg-surface-2 text-ink-3' : g.correct ? 'bg-good-fill text-on-good' : `${xl ? 'bg-surface shadow-card' : 'bg-surface-2'} text-ink`
             }`}
           >
             {g.hidden ? <span className="italic">hidden</span> : g.text}
-            {g.count > 1 && <span className="num rounded-full bg-black/10 px-1.5 text-[0.8em] dark:bg-white/10">{g.count}</span>}
+            {g.count > 1 && <span className="num rounded-ctl bg-black/10 px-1.5 text-[0.8em] dark:bg-white/10">{g.count}</span>}
             {onToggleText && !g.correct && (
               <button
                 onClick={() => onToggleText(g.key, !g.hidden)}

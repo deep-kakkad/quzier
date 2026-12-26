@@ -64,7 +64,7 @@ export default function ImportDialog({ onDone, onClose, mode }: { onDone: (r: Im
       <div role="dialog" aria-modal aria-labelledby="imp-title" className="animate-sheet flex w-full max-w-2xl flex-col rounded-3xl bg-surface p-7 shadow-pop" style={{ maxHeight: 'min(44rem, calc(100dvh - 2rem))' }}>
         <div className="flex items-start justify-between gap-4">
           <div>
-            <h2 id="imp-title" className="t-title2 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-full bg-accent text-on-accent"><WandSparkles className="h-5 w-5" /></span> Paste a quiz</h2>
+            <h2 id="imp-title" className="t-title2 flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-ctl bg-accent text-on-accent"><WandSparkles className="h-5 w-5" /></span> Paste a quiz</h2>
             <p className="t-body mt-1.5 text-ink-2">
               Paste questions with their options and answers in any layout. {ai === false ? 'The built-in reader handles numbered questions, lettered options and “Answer:” lines.' : 'Claude reads them and builds the slides.'}
             </p>

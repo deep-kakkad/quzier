@@ -129,7 +129,7 @@ export default function Present() {
         <header className="flex h-14 shrink-0 items-center justify-between gap-3 px-4 text-[13px] whitespace-nowrap text-ink-2 sm:px-8 sm:text-[16px] lg:px-12">
           <span className="flex min-w-0 items-center gap-2 sm:gap-3">
             <span className="truncate">Join at <span className="font-medium text-ink">{joinHost}</span></span>
-            <span className="num rounded-full bg-surface px-2.5 py-1 font-semibold tracking-[0.06em] sm:px-3.5 text-ink">{fmtCode(view.code)}</span>
+            <span className="num rounded-ctl bg-surface px-2.5 py-1 font-semibold tracking-[0.06em] sm:px-3.5 text-ink">{fmtCode(view.code)}</span>
           </span>
           <span className="flex items-center gap-4 sm:text-[15px]">
             {!online && <span className="chip bg-warn-soft text-warn">Reconnecting…</span>}
@@ -138,15 +138,15 @@ export default function Present() {
         </header>
       )}
       {view.index >= 0 && view.phase !== 'podium' && view.phase !== 'ended' && (
-        <div className="mx-6 mb-3 h-1.5 shrink-0 overflow-hidden rounded-full bg-ink/10 lg:mx-8" aria-hidden>
-          <div className="h-full rounded-full bg-ink transition-[width] duration-500 ease-[var(--ease-out-quint)]" style={{ width: `${((view.index + 1) / view.total) * 100}%` }} />
+        <div className="mx-6 mb-3 h-1.5 shrink-0 overflow-hidden rounded-sm bg-ink/10 lg:mx-8" aria-hidden>
+          <div className="h-full rounded-ctl bg-ink transition-[width] duration-500 ease-[var(--ease-out-quint)]" style={{ width: `${((view.index + 1) / view.total) * 100}%` }} />
         </div>
       )}
 
       <div className="relative min-h-0 flex-1 px-6 pt-1 pb-3 lg:px-8">
       <div
         data-tiles={view.phase === 'lobby' || view.phase === 'podium' || view.phase === 'ended' ? '' : undefined}
-        className="theme-bg stage relative h-full overflow-y-auto rounded-[28px] bg-canvas"
+        className="theme-bg stage relative h-full overflow-y-auto rounded-3xl bg-canvas"
         data-slide-theme={view.theme}
         data-state={view.phase === 'open' ? 'open' : view.phase === 'revealed' || view.phase === 'correct' ? 'revealed' : undefined}
       >
@@ -162,7 +162,7 @@ export default function Present() {
           {floaters.map((f) => (
             <span key={f.id} className="absolute bottom-24 flex flex-col items-center" style={{ left: `${f.x}%`, animation: 'floatUp 2.6s ease-out forwards' }}>
               <span className="text-5xl">{f.emoji}</span>
-              {f.nickname && <span className="mt-1 rounded-full bg-surface/90 px-2.5 py-0.5 text-[13px] font-medium text-ink shadow-card">{f.nickname}</span>}
+              {f.nickname && <span className="mt-1 rounded-ctl bg-surface/90 px-2.5 py-0.5 text-[13px] font-medium text-ink shadow-card">{f.nickname}</span>}
             </span>
           ))}
         </div>
@@ -257,14 +257,14 @@ function Lobby({ view, joinUrl, joinHost, onKick, onReset }: { view: HostView; j
         </p>
         <div className="flex flex-wrap content-start gap-2 overflow-y-auto">
           {view.participants.map((p) => (
-            <span key={p.id} className={`animate-pop group inline-flex h-12 items-center gap-2.5 rounded-full pl-2 pr-5 text-[18px] font-medium ${p.connected ? 'bg-surface-2' : 'bg-surface-2 text-ink-3'}`}>
+            <span key={p.id} className={`animate-pop group inline-flex h-12 items-center gap-2.5 rounded-ctl pl-2 pr-5 text-[18px] font-medium ${p.connected ? 'bg-surface-2' : 'bg-surface-2 text-ink-3'}`}>
               <Avatar id={p.avatar} size={28} />
               {p.nickname}
               <span className="-mr-2.5 ml-0.5 hidden items-center group-hover:flex">
-                <button onClick={() => onReset(p.id)} className="rounded-full p-1.5 text-ink-2 hover:bg-surface-3 hover:text-ink" aria-label={`Reset the name of ${p.nickname}`} title="Replace with a neutral name">
+                <button onClick={() => onReset(p.id)} className="rounded-ctl p-1.5 text-ink-2 hover:bg-surface-3 hover:text-ink" aria-label={`Reset the name of ${p.nickname}`} title="Replace with a neutral name">
                   <RotateCcw className="h-4 w-4" />
                 </button>
-                <button onClick={() => onKick(p.id)} className="rounded-full p-1.5 text-ink-2 hover:bg-bad-soft hover:text-bad" aria-label={`Remove ${p.nickname}`} title="Remove from session">
+                <button onClick={() => onKick(p.id)} className="rounded-ctl p-1.5 text-ink-2 hover:bg-bad-soft hover:text-bad" aria-label={`Remove ${p.nickname}`} title="Remove from session">
                   <X className="h-4 w-4" />
                 </button>
               </span>
@@ -404,7 +404,7 @@ function CorrectBoard({ round, slide }: { round: RoundSummary; slide: Slide }) {
           <span className="num">{round.correct.length}</span> of <span className="num">{total}</span> got it right
         </h1>
         <p className="mt-4 text-[22px] text-ink-2">
-          <span className="inline-flex items-center gap-2 rounded-full bg-good-fill px-5 py-2 font-semibold text-on-good"><Check className="h-5 w-5" strokeWidth={2.75} />{answer}</span>
+          <span className="inline-flex items-center gap-2 rounded-ctl bg-good-fill px-5 py-2 font-semibold text-on-good"><Check className="h-5 w-5" strokeWidth={2.75} />{answer}</span>
         </p>
       </div>
 
@@ -435,7 +435,7 @@ function CorrectRow({ pos, entry, delay, speedBonus, fastest }: { pos: number; e
       <div className="flex items-center gap-5 px-4 py-3.5 text-[28px]">
         <span className="num w-8 text-right text-[20px] text-ink-3">{pos}</span>
         <Avatar id={entry.avatar} size={40} />
-        <span className="flex-1 font-medium">{entry.nickname}{fastest && <span className="ml-3 inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 align-middle text-[15px] font-semibold text-on-accent"><Zap className="h-4 w-4" /> fastest</span>}</span>
+        <span className="flex-1 font-medium">{entry.nickname}{fastest && <span className="ml-3 inline-flex items-center gap-1 rounded-ctl bg-accent px-3 py-1 align-middle text-[15px] font-semibold text-on-accent"><Zap className="h-4 w-4" /> fastest</span>}</span>
         {speedBonus && <span className="num text-lg text-ink-2">{seconds(entry.ms)}</span>}
         <span className="figure w-32 text-right text-[34px]">+{points}</span>
       </div>
@@ -486,15 +486,15 @@ function LeaderRow({ entry, max, top, live }: { entry: RankEntry; max: number; t
         {live && moved < 0 && <span className="num animate-pop flex items-center text-[14px] font-semibold text-bad"><ArrowDown className="h-4 w-4" />{-moved}</span>}
         {live && moved === 0 && <Minus className="h-4 w-4 text-ink-3" />}
       </span>
-      <div className="relative h-full flex-1 overflow-hidden rounded-full bg-surface shadow-card">
-        <div className="absolute inset-y-0 left-0 rounded-full bg-ink/[0.07] transition-[width] duration-1000 ease-[var(--ease-out-quint)]" style={{ width: `${(100 * score) / max}%` }} />
+      <div className="relative h-full flex-1 overflow-hidden rounded-ctl bg-surface shadow-card">
+        <div className="absolute inset-y-0 left-0 rounded-ctl bg-ink/[0.07] transition-[width] duration-1000 ease-[var(--ease-out-quint)]" style={{ width: `${(100 * score) / max}%` }} />
         <div className="relative flex h-full items-center justify-between pr-6 pl-3 text-[26px]">
           <span className="flex items-center gap-3 font-medium">
             <Avatar id={entry.avatar} size={34} />
             {entry.nickname}
             {live && entry.rank === 1 && <Crown className="h-5 w-5" />}
             {live && (entry.streak ?? 0) >= 3 && (
-              <span className="num animate-pop ml-1 inline-flex items-center gap-0.5 rounded-full bg-warn-soft px-2.5 py-0.5 text-[14px] font-semibold text-warn" title={`${entry.streak} correct in a row`}>
+              <span className="num animate-pop ml-1 inline-flex items-center gap-0.5 rounded-ctl bg-warn-soft px-2.5 py-0.5 text-[14px] font-semibold text-warn" title={`${entry.streak} correct in a row`}>
                 <Flame className="h-4 w-4" />{entry.streak}
               </span>
             )}
@@ -528,15 +528,15 @@ function Podium({ entries }: { entries: RankEntry[] }) {
           e ? (
             <div key={e.id} className="flex flex-col items-center" style={{ animation: `pop .5s ${delays[i]}s var(--ease-spring) both` }}>
               <div
-                className={`relative flex flex-col items-center rounded-[28px] bg-surface shadow-float ${i === 1 ? 'w-64 px-8 pt-9 pb-7 lg:w-72' : 'w-52 px-6 pt-7 pb-6 lg:w-56'}`}
+                className={`relative flex flex-col items-center rounded-3xl bg-surface shadow-float ${i === 1 ? 'w-64 px-8 pt-9 pb-7 lg:w-72' : 'w-52 px-6 pt-7 pb-6 lg:w-56'}`}
                 style={i === 1 ? { boxShadow: 'var(--cp-shadow-float), 0 0 0 3px var(--cp-accent)' } : undefined}
               >
-                {i === 1 && <span className="shimmer pointer-events-none absolute inset-0 rounded-[28px]" aria-hidden />}
+                {i === 1 && <span className="shimmer pointer-events-none absolute inset-0 rounded-3xl" aria-hidden />}
                 {i === 1 && <Crown className="absolute -top-5 h-9 w-9 fill-accent" />}
                 <Avatar id={e.avatar} size={i === 1 ? 112 : 80} />
                 <span className={`mt-4 max-w-full truncate font-semibold ${i === 1 ? 'text-[32px]' : 'text-[24px]'}`}>{e.nickname}</span>
                 <span className="mt-2 flex items-baseline gap-1.5 text-[17px] text-ink-2"><span className="figure text-[34px] text-ink">{e.score.toLocaleString()}</span> points</span>
-                <span className={`eyebrow mt-4 rounded-full px-3 py-1 ${i === 1 ? 'bg-accent !text-on-accent' : 'bg-surface-2'}`}>{medal[i]}</span>
+                <span className={`eyebrow mt-4 rounded-ctl px-3 py-1 ${i === 1 ? 'bg-accent !text-on-accent' : 'bg-surface-2'}`}>{medal[i]}</span>
               </div>
             </div>
           ) : (
@@ -598,7 +598,7 @@ function Controls({ view, connected, act, onEnd }: { view: HostView; connected: 
 
   // Right padding keeps buttons clear of the "Powered by Netlify" badge (fixed, 201x64, bottom-right) on free hosting.
   return (
-    <div className="mx-4 mb-[76px] flex shrink-0 flex-wrap items-center gap-2 rounded-[32px] bg-surface p-2 sm:mb-4 sm:pr-[190px] lg:mx-8">
+    <div className="mx-4 mb-[76px] flex shrink-0 flex-wrap items-center gap-2 rounded-3xl bg-surface p-2 sm:mb-4 sm:pr-[190px] lg:mx-8">
       {onBuzz && <p className="w-full truncate px-3 pt-1 text-center text-[15px] text-ink-2 lg:hidden">{buzzLine(onBuzz, slide!)}</p>}
       <button className="btn-ghost max-sm:w-12 max-sm:px-0" onClick={() => act('prev')} disabled={view.phase === 'lobby'}><ArrowLeft className="h-4 w-4" /> <span className="max-sm:sr-only">Back</span></button>
 
@@ -618,7 +618,7 @@ function Controls({ view, connected, act, onEnd }: { view: HostView; connected: 
           <span className="chip h-12 bg-warn-soft px-4 text-[15px] text-warn" aria-live="polite"><CircleHelp className="h-4 w-4" /><span className="num">{view.confused}</span> confused</span>
         )}
         <button className={`${view.qaOpen ? 'btn-primary' : 'btn-ghost'} max-sm:px-4`} aria-pressed={view.qaOpen} onClick={() => act('qaToggle')}>
-          <MessageSquare className="h-4 w-4" /> <span className="max-sm:sr-only">Q&amp;A</span>{openQs > 0 && <span className="num rounded-full bg-ink/10 px-2 text-[13px]">{openQs}</span>}
+          <MessageSquare className="h-4 w-4" /> <span className="max-sm:sr-only">Q&amp;A</span>{openQs > 0 && <span className="num rounded-ctl bg-ink/10 px-2 text-[13px]">{openQs}</span>}
         </button>
       </div>
 

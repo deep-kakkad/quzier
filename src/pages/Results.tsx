@@ -84,7 +84,7 @@ export default function Results() {
             <ul className="card p-2">
               {data.qa.map((q, i) => (
                 <li key={i} className="flex items-start gap-4 px-5 py-4">
-                  <span className="num flex w-12 shrink-0 items-center justify-center gap-1 rounded-full bg-surface-2 py-1.5 text-[13px] font-semibold"><ArrowUp className="h-3 w-3" />{q.votes}</span>
+                  <span className="num flex w-12 shrink-0 items-center justify-center gap-1 rounded-ctl bg-surface-2 py-1.5 text-[13px] font-semibold"><ArrowUp className="h-3 w-3" />{q.votes}</span>
                   <span className="flex-1 text-[15px] leading-snug">
                     {q.text}
                     <span className="t-footnote mt-1 block">{q.author}{q.answered && ' · answered'}</span>

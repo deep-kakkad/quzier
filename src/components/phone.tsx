@@ -72,7 +72,7 @@ export function RevealCards({ slide, result, myAnswer, me }: { slide: PublicSlid
           <p className="eyebrow mb-1.5">{correct ? (fastest ? 'Fastest in the room' : 'Correct') : myAnswer === null ? 'Time’s up' : 'Not quite'}</p>
           <h2 className="text-[27px] font-semibold leading-[1.12] tracking-[-0.03em] text-balance">{slide.question}</h2>
         </div>
-        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-full transition-transform duration-500 ${stage ? 'scale-100' : 'scale-0'} ${correct ? 'bg-good-fill text-on-good' : 'bg-bad-soft text-bad'}`}>
+        <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-ctl transition-transform duration-500 ${stage ? 'scale-100' : 'scale-0'} ${correct ? 'bg-good-fill text-on-good' : 'bg-bad-soft text-bad'}`}>
           {correct ? <Check className="h-6 w-6" strokeWidth={2.5} /> : <X className="h-6 w-6" strokeWidth={2.5} />}
         </span>
       </div>
@@ -214,7 +214,7 @@ export function SketchInput({ onSubmit }: { onSubmit: (dataUrl: string) => void 
       <div className="flex items-center gap-2">
         {INK.map((c) => (
           <button key={c} onClick={() => setColor(c)} aria-label={c === INK[0] ? 'Black pen' : 'Blue pen'} aria-pressed={color === c}
-            className={`h-9 w-9 rounded-full ring-offset-2 ring-offset-canvas transition ${color === c ? 'ring-2 ring-ink' : ''}`} style={{ background: c }} />
+            className={`h-9 w-9 rounded-ctl ring-offset-2 ring-offset-canvas transition ${color === c ? 'ring-2 ring-ink' : ''}`} style={{ background: c }} />
         ))}
         <button className="btn-ghost h-11 px-4 ml-auto" onClick={undo} disabled={!strokes.current.length}><Undo2 className="h-4 w-4" /> Undo</button>
         <button className="btn-ghost h-11 px-4" onClick={clear} disabled={!strokes.current.length}><Eraser className="h-4 w-4" /> Clear</button>
@@ -300,7 +300,7 @@ export function EndCard({ me, recap, podium, title, token }: { /** This phone's 
             <Stat label="best time" value={quickest ? seconds(quickest.ms!) : '–'} />
           </div>
         )}
-        {best && <p className="mt-4 flex items-center gap-2 rounded-full bg-accent px-4 py-2.5 text-[14px] font-semibold text-on-accent"><Zap className="h-4 w-4" />{best}</p>}
+        {best && <p className="mt-4 flex items-center gap-2 rounded-ctl bg-accent px-4 py-2.5 text-[14px] font-semibold text-on-accent"><Zap className="h-4 w-4" />{best}</p>}
       </div>
 
       {missed.length > 0 && (

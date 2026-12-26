@@ -62,7 +62,7 @@ export default function ThemePicker({ value, onChange }: { value: ThemeId; onCha
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 text-[14px] font-medium">
                       {t.name}
-                      {on && <span className="grid h-5 w-5 place-items-center rounded-full bg-accent text-on-accent"><Check className="h-3 w-3" strokeWidth={3} /></span>}
+                      {on && <span className="grid h-5 w-5 place-items-center rounded-md bg-accent text-on-accent"><Check className="h-3 w-3" strokeWidth={3} /></span>}
                     </span>
                     <span className="block text-[12px] leading-snug text-ink-2">{t.blurb}</span>
                   </span>

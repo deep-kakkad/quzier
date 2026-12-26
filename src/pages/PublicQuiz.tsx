@@ -5,7 +5,7 @@ import { useParams } from 'react-router-dom';
 import { ApiError, api } from '../lib/api';
 import { optionColor } from '../lib/colors';
 import Logo from '../components/Logo';
-import { CodeSquare, PictureSource, certDate, sealColor, spiral, today, useCertificatePicture } from '../components/Certificate';
+import { CodeSquare, PictureSource, certDate, sealColor, spiral, today, useCertificatePicture, nameEms } from '../components/Certificate';
 import { CROWD_MIN, MAX_CERT_NAME, beatShare, spreadDots, type Certificate, type PlayState, type PublicQuestion, type PublicQuizInfo, type Reveal } from '../../shared/public';
 
 type Stage = 'start' | 'q' | 'result' | 'cert';
@@ -336,7 +336,7 @@ export default function PublicQuiz() {
             <input id="cert-name" className="pq-name" maxLength={MAX_CERT_NAME} autoComplete="name" placeholder="Your full name" value={name} onChange={(e) => setName(e.target.value)} />
             <div className="pq-cert">
               <div data-slot className="h-[250px] flex-none" />
-              <p className="pq-cert-name" style={{ fontSize: `min(42px, calc((min(100vw, 460px) - 82px) / ${(0.57 * Math.max(4, ...(name || 'Your name').split(/\s+/).map((w) => w.length))).toFixed(2)}))` }}>{name || 'Your name'}</p>
+              <p className="pq-cert-name" style={{ fontSize: `min(42px, calc((min(100vw, 460px) - 82px) / ${Math.max(2.3, ...(name || 'Your name').split(/\s+/).map(nameEms)).toFixed(2)}))` }}>{name || 'Your name'}</p>
               <p className="mt-2.5 text-[16px] leading-[1.35]">completed <b>{title}</b> with {play.score} of {play.total} right.</p>
               <div className="pq-cert-foot">
                 <span>{cert ? <>{certDate(cert.day)}<br />Scan to check<br />{cert.code}</> : 'Your check code appears here once you make it.'}</span>
@@ -381,7 +381,7 @@ function Timer({ seconds, running, done, onEnd }: { seconds: number; running: bo
   if (!seconds) return <div className="h-4" />;
   return (
     <div className="mt-2 flex h-5 items-center gap-3" role="timer" aria-label={`${Math.ceil(left / 1000)} seconds left`}>
-      <div className="h-[5px] flex-1 overflow-hidden rounded-full bg-[#dfe1dc]"><div className="h-full origin-left rounded-full bg-[#111]" style={{ transform: `scaleX(${done ? 0 : left / (seconds * 1000)})`, transition: 'transform .2s linear' }} /></div>
+      <div className="h-[5px] flex-1 overflow-hidden rounded-ctl bg-[#dfe1dc]"><div className="h-full origin-left rounded-ctl bg-[#111]" style={{ transform: `scaleX(${done ? 0 : left / (seconds * 1000)})`, transition: 'transform .2s linear' }} /></div>
       <span className="num w-6 text-right text-[14px] font-semibold" aria-hidden>{done ? '' : Math.ceil(left / 1000)}</span>
     </div>
   );
