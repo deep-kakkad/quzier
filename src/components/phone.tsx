@@ -6,6 +6,7 @@ import { Avatar } from '../lib/avatars';
 import { Fact, TwoTone } from './ui';
 import { optionColor, letter } from '../lib/colors';
 import { seconds, useCountUp } from '../lib/hooks';
+import { api } from '../lib/api';
 import type { PlayerView, PublicSlide, RecapItem } from '../../shared/types';
 
 // ---------- 11. Lobby playground ----------
@@ -224,10 +225,23 @@ export function SketchInput({ onSubmit }: { onSubmit: (dataUrl: string) => void 
 }
 
 // ---------- 20. End card ----------
-export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; recap: RecapItem[]; podium: PlayerView['podium']; title: string }) {
+export function EndCard({ me, recap, podium, title, token }: { /** This phone's own secret from joining, to ask for its certificate. */ token: string | null; me: PlayerView['me']; recap: RecapItem[]; podium: PlayerView['podium']; title: string }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [cert, setCert] = useState<string | null>(null);
+  // The teacher may give certificates a while after class, so the phone keeps asking while this page is open.
+  useEffect(() => {
+    if (!token || cert) return;
+    const ask = () => document.visibilityState === 'visible' && api<{ code: string | null }>('/my-certificate', { body: { token } }).then((r) => setCert(r.code)).catch(() => {});
+    ask();
+    const t = setInterval(ask, 20_000);
+    document.addEventListener('visibilitychange', ask);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', ask);
+    };
+  }, [token, cert]);
   const top = podium?.find((p) => p.nickname === me.nickname);
   const answered = recap.filter((r) => r.correct !== null);
   const right = answered.filter((r) => r.correct).length;
@@ -260,6 +274,12 @@ export function EndCard({ me, recap, podium, title }: { me: PlayerView['me']; re
 
   return (
     <div className="animate-fade-up flex flex-1 flex-col gap-4 pt-2">
+      {cert && (
+        <a href={`/c/${cert}`} className="animate-pop flex items-center gap-4 rounded-3xl bg-accent p-5 text-on-accent">
+          <Trophy className="h-7 w-7 shrink-0" />
+          <span><span className="block text-[22px] font-semibold leading-tight tracking-[-0.03em]">You passed</span><span className="mt-0.5 block text-[15px] font-medium">Open your certificate</span></span>
+        </a>
+      )}
       <div ref={cardRef} className="rounded-3xl bg-surface p-6">
         <p className="eyebrow truncate">{title}</p>
         <div className="mt-4 flex items-center gap-4">

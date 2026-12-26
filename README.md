@@ -9,6 +9,14 @@ live response counter · speed-based quiz points, leaderboard, podium + confetti
 profanity filter and duplicate check · kick a student · reconnect after refresh or Wi-Fi drop ·
 every session saved with per-question accuracy and per-student scores.
 
+**Public quizzes:** switch on “Public quiz” in a deck's Share panel and anyone can play it alone at `/q/…`.
+Only finished questions with a right answer are used (a buzzer becomes “type the answer”), only first goes
+count towards the crowd, and percentages appear from 30 players.
+
+**Certificates:** *Completed* comes from a public quiz, *Passed* is given on the results page of a live class,
+above a pass mark the teacher sets. Each has a random code, checked at `/c/CODE`. They keep working after the
+deck or the results are deleted, and can be withdrawn.
+
 ## Run locally
 
 ```bash

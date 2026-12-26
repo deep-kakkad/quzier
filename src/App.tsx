@@ -7,6 +7,8 @@ import Editor from './pages/Editor';
 import Present from './pages/Present';
 import Join from './pages/Join';
 import Results from './pages/Results';
+import PublicQuiz from './pages/PublicQuiz';
+import Check from './pages/Check';
 import { DialogProvider } from './components/ui';
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -29,6 +31,9 @@ export default function App() {
       <Route path="/login" element={<Login />} />
       <Route path="/join" element={<Join />} />
       <Route path="/join/:code" element={<Join />} />
+      <Route path="/q/:pid" element={<PublicQuiz />} />
+      <Route path="/c" element={<Check />} />
+      <Route path="/c/:code" element={<Check />} />
       <Route path="/" element={<RequireAuth><Dashboard /></RequireAuth>} />
       <Route path="/edit/:id" element={<RequireAuth><Editor /></RequireAuth>} />
       <Route path="/present/:sessionId" element={<RequireAuth><Present /></RequireAuth>} />

@@ -8,6 +8,7 @@ import { SLIDE_ICONS } from '../lib/slideIcons';
 import { Fact, Field, Segmented, Stepper, Switch, useDialog } from '../components/ui';
 import ThemePicker from '../components/ThemePicker';
 import SharePanel from '../components/SharePanel';
+import PublicPanel from '../components/PublicPanel';
 import { Menu } from '../components/ui';
 import ImportDialog from '../components/ImportDialog';
 import { BUZZ_SECONDS, buzzSeconds } from '../../shared/buzzer';
@@ -271,7 +272,7 @@ export default function Editor() {
         </button>
         <ThemePicker value={deck.theme} onChange={(theme) => update((p) => ({ ...p, theme }))} />
         <Menu button={<button className="btn-secondary max-sm:w-12 max-sm:px-0" aria-haspopup="dialog" aria-label="Share"><Share2 className="h-4 w-4" /> <span className="hidden sm:inline">Share</span></button>}>
-          <div onClick={(e) => e.stopPropagation()}><SharePanel presentationId={deck.id} /></div>
+          <div className="max-h-[calc(100dvh-110px)] overflow-y-auto" onClick={(e) => e.stopPropagation()}><SharePanel presentationId={deck.id} /><div className="mx-4 border-t hairline" /><PublicPanel presentationId={deck.id} /></div>
         </Menu>
         <button className="btn-primary max-sm:w-12 max-sm:px-0" onClick={present} disabled={starting || slides.length === 0} aria-label="Present">
           <Play className="h-3.5 w-3.5 fill-current" /> <span className="hidden sm:inline">Present</span>

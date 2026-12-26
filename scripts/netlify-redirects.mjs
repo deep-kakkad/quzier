@@ -12,6 +12,10 @@ const rules = [
   '/login      /index.html  200',
   '/join       /index.html  200',
   '/join/*     /index.html  200',
+  '/q/*        /index.html  200',
+  '/c          /index.html  200',
+  '/c/*        /index.html  200',
+  '/C/*        /index.html  200', // the squares on certificates use capitals
   '/edit/*     /index.html  200',
   '/present/*  /index.html  200',
   '/results/*  /index.html  200',

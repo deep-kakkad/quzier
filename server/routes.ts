@@ -5,6 +5,7 @@ import type { Db } from './db.ts';
 import type { LiveManager } from './live.ts';
 import { checkPassword, clearCookie, isAuthed, issueCookie, issueSocketToken, requireAuth } from './auth.ts';
 import { rank } from './scoring.ts';
+import { publicRoutes, teacherPublicRoutes } from './public.ts';
 import { MAX_IMPORT_CHARS, aiEnabled, importPlain, importWithAi } from './quizImport.ts';
 import { aggregate } from '../shared/answers.ts';
 import { BUZZ_SECONDS, DEFAULT_BUZZ_SECONDS, buzzEntries, turnOrder, type BuzzState } from '../shared/buzzer.ts';
@@ -150,15 +151,18 @@ export function apiRouter(db: Db, live: LiveManager) {
     res.set('Cache-Control', 'public, max-age=86400, immutable').type('image/png').send(Buffer.from(m[1], 'base64'));
   });
 
+  publicRoutes(r, db);
+
   // Everything below needs the teacher to be logged in.
   r.use(requireAuth);
+  teacherPublicRoutes(r, db);
 
   r.get('/socket-token', (_req, res) => res.json({ token: issueSocketToken() }));
 
   // ----- Presentations -----
   r.get('/presentations', async (_req, res) => {
-    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slide_count: number; updated_at: Date; session_count: number; first_type: SlideType | null; first_question: string | null; types: SlideType[] | null; theme: unknown }>(
-      `SELECT p.id, p.title, p.folder_id, p.theme, jsonb_array_length(p.slides)::int AS slide_count, p.updated_at,
+    const rows = await db.query<{ id: string; title: string; folder_id: string | null; slide_count: number; updated_at: Date; session_count: number; first_type: SlideType | null; first_question: string | null; types: SlideType[] | null; theme: unknown; is_public: boolean }>(
+      `SELECT p.id, p.title, p.folder_id, p.theme, p.is_public, jsonb_array_length(p.slides)::int AS slide_count, p.updated_at,
               p.slides->0->>'type' AS first_type, p.slides->0->>'question' AS first_question,
               (SELECT array_agg(sl->>'type') FROM jsonb_array_elements(p.slides) sl) AS types,
               (SELECT count(*)::int FROM sessions s WHERE s.presentation_id = p.id) AS session_count
@@ -173,6 +177,7 @@ export function apiRouter(db: Db, live: LiveManager) {
       sessionCount: x.session_count,
       firstSlide: x.first_type ? { type: x.first_type, question: x.first_question ?? '' } : null,
       types: x.types ?? [],
+      isPublic: x.is_public,
       theme: themeOf(x.theme),
     }));
     res.json(out);

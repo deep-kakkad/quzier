@@ -222,13 +222,13 @@ export default function Join() {
 
   return (
     <Shell nickname={view?.me.nickname ?? nickname} avatar={view?.me.avatar} score={view?.me.score} rank={view?.me.rank ?? null} offline={!online} theme={view?.theme}>
-      {!view ? <Center icon={Loader2} spin title="Connecting…" text={error} /> : <Live view={view} socket={sock.current} />}
+      {!view ? <Center icon={Loader2} spin title="Connecting…" text={error} /> : <Live view={view} socket={sock.current} token={readToken(code.replace(/\D/g, ''))} />}
     </Shell>
   );
 }
 
 /** Live screen: a compact toolbar (reactions, lost, Q&A) above the current question or the Q&A sheet. */
-function Live({ view, socket }: { view: PlayerView; socket: Socket | null }) {
+function Live({ view, socket, token }: { view: PlayerView; socket: Socket | null; token: string | null }) {
   const [qaOpen, setQaOpen] = useState(false);
   const open = view.phase !== 'ended';
   const openQs = view.qa.filter((q) => !q.answered).length;
@@ -267,7 +267,7 @@ function Live({ view, socket }: { view: PlayerView; socket: Socket | null }) {
           </button>
         </div>
       )}
-      {qaOpen && open ? <QaSheet view={view} socket={socket} onClose={() => setQaOpen(false)} /> : <PlayScreen view={view} socket={socket} />}
+      {qaOpen && open ? <QaSheet view={view} socket={socket} onClose={() => setQaOpen(false)} /> : <PlayScreen view={view} socket={socket} token={token} />}
     </>
   );
 }
@@ -344,7 +344,7 @@ function describe(slide: PublicSlide, a: AnswerValue): string {
   return `Your ratings: ${a.join(', ')}`;
 }
 
-function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null }) {
+function PlayScreen({ view, socket, token }: { view: PlayerView; socket: Socket | null; token: string | null }) {
   const [pending, setPending] = useState<AnswerValue | null>(null);
   const [err, setErr] = useState('');
   const left = useCountdown(view.timerEndsAt, view.serverNow);
@@ -365,7 +365,7 @@ function PlayScreen({ view, socket }: { view: PlayerView; socket: Socket | null 
     return <Center icon={CircleCheck} tone="good" title={`You’re in, ${view.me.nickname}`} text="Waiting for the teacher to start. Keep this page open." />;
   }
   if (view.phase === 'ended' || view.phase === 'podium') {
-    if (view.recap) return <EndCard me={view.me} recap={view.recap} podium={view.podium} title={view.title} />;
+    if (view.recap) return <EndCard me={view.me} recap={view.recap} podium={view.podium} title={view.title} token={token} />;
     const r = view.me.rank;
     const top = view.podium?.find((p) => p.nickname === view.me.nickname);
     return (

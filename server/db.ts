@@ -73,6 +73,51 @@ CREATE TABLE IF NOT EXISTS qa_votes (
   participant_id TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
   PRIMARY KEY (question_id, participant_id)
 );
+ALTER TABLE presentations ADD COLUMN IF NOT EXISTS public_id TEXT;
+ALTER TABLE presentations ADD COLUMN IF NOT EXISTS is_public BOOLEAN NOT NULL DEFAULT false;
+CREATE UNIQUE INDEX IF NOT EXISTS presentations_public_idx ON presentations(public_id);
+CREATE TABLE IF NOT EXISTS public_plays (
+  id TEXT PRIMARY KEY,
+  presentation_id TEXT NOT NULL REFERENCES presentations(id) ON DELETE CASCADE,
+  player TEXT NOT NULL,
+  try_no INTEGER NOT NULL,
+  counted BOOLEAN NOT NULL,
+  slide_ids JSONB NOT NULL,
+  total INTEGER NOT NULL,
+  score INTEGER NOT NULL DEFAULT 0,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  finished_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS public_plays_deck_idx ON public_plays(presentation_id, player);
+CREATE TABLE IF NOT EXISTS public_answers (
+  play_id TEXT NOT NULL REFERENCES public_plays(id) ON DELETE CASCADE,
+  slide_id TEXT NOT NULL,
+  qkey TEXT NOT NULL,
+  value JSONB NOT NULL,
+  is_correct BOOLEAN NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (play_id, slide_id)
+);
+CREATE INDEX IF NOT EXISTS public_answers_slide_idx ON public_answers(slide_id, qkey);
+CREATE TABLE IF NOT EXISTS certificates (
+  code TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  play_id TEXT UNIQUE,
+  participant_id TEXT UNIQUE,
+  session_id TEXT,
+  name TEXT NOT NULL,
+  title TEXT NOT NULL,
+  correct INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  hits JSONB,
+  try_no INTEGER,
+  pass_mark INTEGER,
+  teacher TEXT,
+  day TEXT NOT NULL,
+  issued_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  withdrawn_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS certificates_session_idx ON certificates(session_id);
 `;
 
 export async function openDb(): Promise<Db> {

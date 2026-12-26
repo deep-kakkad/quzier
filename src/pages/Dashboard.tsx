@@ -213,6 +213,7 @@ export default function Dashboard() {
                         <p className="t-footnote mt-0.5 truncate">
                           {p.slideCount} slide{p.slideCount === 1 ? '' : 's'} · {timeAgo(p.updatedAt)}
                           {p.sessionCount > 0 && ` · presented ${p.sessionCount}×`}
+                          {p.isPublic && ' · public'}
                           {current === 'all' && p.folderId && ` · ${folders.find((f) => f.id === p.folderId)?.name ?? ''}`}
                         </p>
                       </div>

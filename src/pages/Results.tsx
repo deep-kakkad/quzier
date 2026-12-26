@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowUp } from 'lucide-react';
 import { api } from '../lib/api';
 import ResultView from '../components/ResultView';
+import GiveCertificates from '../components/GiveCertificates';
 import { Fact, LiveDot } from '../components/ui';
 import { SLIDE_ICONS } from '../lib/slideIcons';
 import { SLIDE_LABELS, type SessionResults } from '../../shared/types';
@@ -21,6 +22,7 @@ export default function Results() {
 
   const bySlide = new Map(data.slides.map((s) => [s.id, s]));
   const quizQs = data.questions.filter((q) => q.correctPct !== null);
+  const asked = quizQs.filter((q) => q.responses > 0).length;
   const buzzers = data.slides.filter((s) => s.type === 'buzz').length;
   const avgCorrect = quizQs.length ? Math.round(quizQs.reduce((a, q) => a + (q.correctPct ?? 0), 0) / quizQs.length) : null;
 
@@ -124,6 +126,8 @@ export default function Results() {
             </div>
           </section>
         )}
+
+        {data.endedAt && data.students.length > 0 && asked > 0 && <GiveCertificates data={data} total={asked} />}
       </main>
     </div>
   );

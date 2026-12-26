@@ -103,6 +103,8 @@ export interface PresentationSummary {
   firstSlide: { type: SlideType; question: string } | null;
   types: SlideType[];
   theme: ThemeId;
+  /** Anyone with the public link can play it. */
+  isPublic: boolean;
 }
 
 export const SLIDE_LABELS: Record<SlideType, string> = {
